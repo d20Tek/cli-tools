@@ -130,7 +130,7 @@ public class NuGetScrapingClientTests
     }
 
     [TestMethod]
-    public async Task GetTotalDownloadsAsync_NoDownloadData_ReturnsError()
+    public async Task GetTotalDownloadsAsync_ZeroDownloads_ReturnsZero()
     {
         // arrange
         string testPackageId = "TestPackage4";
@@ -165,8 +165,8 @@ public class NuGetScrapingClientTests
         var result = await client.GetTotalDownloadsAsync(testPackageId);
 
         // assert
-        Assert.IsTrue(result.IsFailure);
-        Assert.Contains("No downloads were found", result.GetErrors().First().Message);
+        Assert.IsTrue(result.IsSuccess);
+        Assert.AreEqual(0, result.GetValue());
     }
 
     [TestMethod]

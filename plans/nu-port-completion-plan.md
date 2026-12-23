@@ -1,6 +1,6 @@
 # NuPort (`nu-port`) - Completion Plan
 
-> Status: Proposed, not started
+> Status: In progress - slice 1 done
 > Date: 2026-12-23
 > Project: `src/D20Tek.NuGet.Portfolio`
 > Builds on: `src/D20Tek.NuGet.Portfolio/remaining-tasks.md` (mapped to this plan in section 7)
@@ -49,6 +49,7 @@ problem with a failing test.
 | P5 | Totals add up every row in the range | `DownloadsTableBuilder.WithTotals`, used by the week view | Cumulative counts are added once per day, so the total is several times too high |
 | P6 | Deleting a package that has snapshots probably fails | `PackageSnapshotConfiguration` sets `NoAction`, while `TrackedPackageConfiguration` sets `Cascade`; the latest migration has no cascade | Foreign key error for the package, and for a collection that contains it |
 | P7 | Console logging is on at `Information` | `AppServiceCollection` | EF Core and HTTP messages can mix with command output |
+| P8 | The scraper sums the package page's version table, which lists only the newest 20 versions | `NuGetScrapingClient` | Packages with more than 20 versions are undercounted. Found 2026-12-23: `d20tek-dicenotation` read 6,864 against 11,696 on nuget.org. Fixed in slice 2. No real snapshots are being saved until then |
 
 The current tests miss P1 because each one saves either on an empty date, or over a single existing
 snapshot that belongs to the same package.
@@ -226,21 +227,24 @@ Each slice ends with passing tests and something usable.
 
 ### Slice 1 - Make snapshots trustworthy
 
-- [ ] Write failing tests for P1 to P6: same-day rerun with two packages, a second collection on the same
+- [x] Write failing tests for P1 to P6: same-day rerun with two packages, a second collection on the same
       day, one failed lookup, a zero count, a multi-day total, and deleting a package that has snapshots
-- [ ] Match existing snapshots by package and date, and add the unique index
-- [ ] Return per-package successes and failures instead of stopping at the first failure
-- [ ] Allow zero downloads
-- [ ] Total only the latest snapshot per package
-- [ ] Set cascade delete in one configuration, and add the migration
-- [ ] Move the database to the user profile, with the `NU_PORT_DB` override used by tests
-- [ ] Limit framework logging to warnings
+- [x] Match existing snapshots by package and date, and add the unique index
+- [x] Return per-package successes and failures instead of stopping at the first failure
+- [x] Allow zero downloads
+- [x] Total only the latest snapshot per package
+- [x] Set cascade delete in one configuration, and add the migration
+- [x] Move the database to the user profile, with a `NU_PORT_DB` override. Tests pass their own temporary
+      database to `AppServiceCollection.Initialize` instead, because environment variables are shared by
+      parallel tests
+- [x] Limit framework logging to warnings
 
 **Done when:** running `snapshot add` twice, from two different folders, leaves one correct row per package.
 
 ### Slice 2 - Fetch by owner and import
 
-- [ ] New search client with owner and single-package lookups, using the service index
+- [ ] New search client with owner and single-package lookups, using the service index. Fixes P8: add a
+      test with a package that has more than 20 versions, and check `d20tek-dicenotation` against nuget.org
 - [ ] Add `Owner` to tracked packages, with a migration
 - [ ] `package import --owner`, matching existing package ids without regard to case
 - [ ] Remove the scraping client and `HtmlAgilityPack`
@@ -292,7 +296,7 @@ again adds none.
 - [ ] CSV and JSON export, with ISO dates and culture-independent numbers
 - [ ] Read the version from the assembly instead of `Globals.AppVersion`
 - [ ] README section and changelog entry
-- [ ] Package as a dotnet tool (decision D2)
+- [ ] Package as a dotnet tool and publish to nuget.org (decision D2)
 
 **Done when:** exported files open correctly, and the tool installs with `dotnet tool install`.
 
@@ -314,13 +318,13 @@ Register-ScheduledTask -TaskName "nu-port daily snapshot" -Action $action -Trigg
 `-StartWhenAvailable` matters on a laptop: a run missed while it was asleep starts when it wakes. If the
 laptop stays off all day, that day has no snapshot, and the delta rules handle the gap.
 
-## 6. Decisions to make
+## 6. Decisions
 
-| # | Question | Recommendation |
+| # | Question | Status |
 |---|---|---|
-| D1 | Save downloads per version? | Yes, from slice 3. The data is already in the response, and past days can't be recovered later |
-| D2 | Publish to nuget.org, or keep it for local use? | Decide at slice 8. Setting `IsPackable` to `true` means the next release tag publishes it with the other tools. Check first that the `nu-port` package id is free |
-| D3 | Track the old packages too, such as `D20Tek.Common`? | Yes, in a separate "Legacy" collection, so they don't crowd the main views |
+| D1 | Save downloads per version? | Recommended yes, from slice 3. The data is already in the response, and past days can't be recovered later |
+| D2 | Publish to nuget.org, or keep it for local use? | **Decided: publish to nuget.org.** In slice 8, set `IsPackable` and `PackAsTool` to `true`, so the next release tag publishes it with the other tools. The `nu-port` package id was free on 2026-12-23 |
+| D3 | Track the old packages too, such as `D20Tek.Common`? | **Decided: not for now.** A separate "Legacy" collection can be added later if needed, with no code changes |
 | D4 | Run on the laptop, or in the cloud? | Laptop first. Consider a scheduled GitHub Action only if gaps become a problem, because the database would then need shared storage |
 
 **Still to check:** when nuget.org refreshes its download counts each day. If the counts often look

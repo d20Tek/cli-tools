@@ -12,7 +12,7 @@ internal static class AppDbSnapshotOperations
         await TryAsync.RunAsync(async () =>
         {
             snapshots.ForEach(snapshot =>
-                context.GetSnapshotByDate(snapshot.SnapshotDate)
+                context.GetSnapshot(snapshot.TrackedPackageId, snapshot.SnapshotDate)
                        .Match(
                             s => s.ChangeDownloads(snapshot.Downloads),
                             () => context.PackageSnapshots.Add(snapshot).Entity));
@@ -21,8 +21,12 @@ internal static class AppDbSnapshotOperations
             return Result<PackageSnapshotEntity[]>.Success(snapshots);
         });
 
-    private static Optional<PackageSnapshotEntity> GetSnapshotByDate(this AppDbContext context, DateOnly snapshotDate) =>
-        context.PackageSnapshots.FirstOrDefault(x => x.SnapshotDate == snapshotDate).ToOptional();
+    private static Optional<PackageSnapshotEntity> GetSnapshot(
+        this AppDbContext context,
+        int trackedPackageId,
+        DateOnly snapshotDate) =>
+        context.PackageSnapshots.FirstOrDefault(x => x.TrackedPackageId == trackedPackageId &&
+                                                     x.SnapshotDate == snapshotDate).ToOptional();
 
     public static async Task<Result<int>> DeleteSnapshotsByDate(
         this AppDbContext context,

@@ -40,14 +40,14 @@ internal sealed class NuGetScrapingClient(HttpClient httpClient) : INuGetSearchC
                                 .IterAsync(async doc => doc.LoadHtml(await _httpClient.GetStringAsync(url)));
 
     private long CalculateTotalDownloads(HtmlNodeCollection rows, string packageId) =>
-        GetTotalFromRows(rows).Pipe(total => total > 0
-                                           ? total
+        GetDownloadsFromRows(rows).Pipe(downloads => downloads.Length > 0
+                                           ? downloads.Sum()
                                            : throw new InvalidOperationException(_downloadsNotFound(packageId)));
-    private static long GetTotalFromRows(HtmlNodeCollection rows) =>
-        rows.Select(row => row.SelectNodes(_cellPath))
-            .Where(cells => cells is not null && cells.Count >= 2)
-            .Select(c => ParseCell(c![1]))
-            .Sum();
+
+    private static long[] GetDownloadsFromRows(HtmlNodeCollection rows) =>
+        [.. rows.Select(row => row.SelectNodes(_cellPath))
+                .Where(cells => cells is not null && cells.Count >= 2)
+                .Select(c => ParseCell(c![1]))];
 
     private static long ParseCell(HtmlNode node) =>
         Regex.Replace(node.InnerText.Trim(), _digitRegex, string.Empty)

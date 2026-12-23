@@ -34,8 +34,12 @@ internal sealed class DownloadsTableBuilder
     public DownloadsTableBuilder WithTotals(PackageSnapshotEntity[] snapshots) =>
         snapshots.ToIdentity()
                  .Iter(_ => _table.AddSeparatorRow(_columnWidths))
-                 .Iter(s => _table.AddRow("[grey]-[/]", "[grey]Total[/]", $"[grey]{s.Sum(x => x.Downloads)}[/]"))
+                 .Iter(s => _table.AddRow("[grey]-[/]", "[grey]Total[/]", $"[grey]{SumLatestDownloads(s)}[/]"))
                  .Pipe(_ => this);
+
+    private static long SumLatestDownloads(PackageSnapshotEntity[] snapshots) =>
+        snapshots.GroupBy(s => s.TrackedPackage.PackageId, StringComparer.OrdinalIgnoreCase)
+                 .Sum(g => g.MaxBy(s => s.SnapshotDate)!.Downloads);
 
     public Table Build() => _table;
 }

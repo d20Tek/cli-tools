@@ -12,7 +12,7 @@ internal sealed class AppContextFactory : IDesignTimeDbContextFactory<AppDbConte
     public AppContextFactory(string connection) => _connection = connection;
 
     [ExcludeFromCodeCoverage]
-    public AppContextFactory() => _connection = "Data Source=nu-port.db";
+    public AppContextFactory() => _connection = DatabaseLocation.GetConnectionString();
 
     public AppDbContext CreateDbContext(string[] args) =>
         new(new DbContextOptionsBuilder<AppDbContext>()

@@ -19,7 +19,7 @@ public sealed class PackageSnapshotEntity : IEntity
 
     private PackageSnapshotEntity(int id, DateOnly snapshotDate, long downloads, TrackedPackageEntity trackedPackage)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(downloads, nameof(downloads));
+        ArgumentOutOfRangeException.ThrowIfNegative(downloads, nameof(downloads));
 
         Id = id;
         SnapshotDate = snapshotDate;
@@ -28,8 +28,11 @@ public sealed class PackageSnapshotEntity : IEntity
         TrackedPackageId = trackedPackage.Id;
     }
 
-    public static PackageSnapshotEntity Create(long downloads, TrackedPackageEntity trackedPackage) =>
-        new(0, DateOnly.FromDateTime(DateTimeOffset.Now.LocalDateTime), downloads, trackedPackage);
+    public static PackageSnapshotEntity Create(
+        long downloads,
+        TrackedPackageEntity trackedPackage,
+        DateOnly? snapshotDate = null) =>
+        new(0, snapshotDate ?? DateOnly.FromDateTime(DateTimeOffset.Now.LocalDateTime), downloads, trackedPackage);
 
     public PackageSnapshotEntity ChangeDownloads(long downloads)
     {

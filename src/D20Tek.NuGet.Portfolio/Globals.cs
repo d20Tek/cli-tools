@@ -13,6 +13,8 @@ internal static class Globals
 {
     public const int S_OK = 0;
 
+    public const int S_PARTIAL = 1;
+
     public const int S_EXIT = unchecked((int)0x80000001);
 
     public const int E_FAIL = -1;

@@ -56,4 +56,41 @@ public class DomainEntityTests
         Assert.AreEqual(12, result.Downloads);
         Assert.AreEqual(DateOnly.FromDateTime(DateTime.Now.ToLocalTime()), result.SnapshotDate);
     }
+
+    [TestMethod]
+    public void PackageSnapshotEntity_CreationWithDate_ShouldSetSnapshotDate()
+    {
+        // arrange
+        var pkg = TrackedPackageEntity.Create("Test.Package.1", 1).GetValue();
+
+        // act
+        var result = PackageSnapshotEntity.Create(12, pkg, new DateOnly(2026, 12, 10));
+
+        // assert
+        Assert.AreEqual(new DateOnly(2026, 12, 10), result.SnapshotDate);
+    }
+
+    [TestMethod]
+    public void PackageSnapshotEntity_CreationWithZeroDownloads_ShouldSucceed()
+    {
+        // arrange
+        var pkg = TrackedPackageEntity.Create("Test.Package.1", 1).GetValue();
+
+        // act
+        var result = PackageSnapshotEntity.Create(0, pkg);
+
+        // assert
+        Assert.AreEqual(0, result.Downloads);
+    }
+
+    [TestMethod]
+    public void PackageSnapshotEntity_CreationWithNegativeDownloads_ShouldThrow()
+    {
+        // arrange
+        var pkg = TrackedPackageEntity.Create("Test.Package.1", 1).GetValue();
+
+        // act - assert
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(
+            [ExcludeFromCodeCoverage] () => PackageSnapshotEntity.Create(-1, pkg));
+    }
 }

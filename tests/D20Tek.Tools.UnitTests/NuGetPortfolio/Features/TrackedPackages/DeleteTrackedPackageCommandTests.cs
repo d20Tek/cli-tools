@@ -49,4 +49,34 @@ public class DeleteTrackedPackageCommandTests
         Assert.Contains("Success:", result.Output);
         Assert.Contains("Tracked package deleted: 'Test.Package.3' [Id: 3]", result.Output);
     }
+
+    [TestMethod]
+    public async Task ExecuteAsync_WithSnapshots_ShouldRemovePackageAndSnapshots()
+    {
+        // arrange
+        var pkg1 = TrackedPackageEntity.Create("Test.Package.1", 1).GetValue();
+        var pkg2 = TrackedPackageEntity.Create("Test.Package.2", 1).GetValue();
+        var db = InMemoryDbContext.InitializeDatabase(
+            [
+                CollectionEntity.Create("Test-Collection-1").GetValue(),
+            ],
+            [pkg1, pkg2],
+            [
+                PackageSnapshotEntity.Create(10, pkg1, new DateOnly(2026, 12, 21)),
+                PackageSnapshotEntity.Create(12, pkg1, new DateOnly(2026, 12, 22)),
+                PackageSnapshotEntity.Create(20, pkg2, new DateOnly(2026, 12, 22)),
+            ]);
+        db.ChangeTracker.Clear();
+        var context = CommandAppContextFactory.CreateWithMemoryDb(db);
+
+        // act
+        var result = await context.RunAsync(["package", "delete", "--id", "1"]);
+
+        // assert
+        Assert.AreEqual(Globals.S_OK, result.ExitCode);
+        Assert.Contains("Tracked package deleted: 'Test.Package.1' [Id: 1]", result.Output);
+        Assert.AreEqual(1, db.TrackedPackages.Count());
+        Assert.AreEqual(1, db.PackageSnapshots.Count());
+        Assert.AreEqual(2, db.PackageSnapshots.Single().TrackedPackageId);
+    }
 }

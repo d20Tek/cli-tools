@@ -8,14 +8,15 @@ namespace D20Tek.NuGet.Portfolio;
 
 internal static class AppServiceCollection
 {
-    public static IServiceCollection Initialize() => CreateAppServiceCollection().ApplyMigrations();
+    public static IServiceCollection Initialize(string connectionString) =>
+        CreateAppServiceCollection(connectionString).ApplyMigrations();
 
-    private static IServiceCollection CreateAppServiceCollection() =>
-        new ServiceCollection().AddDatabase()
+    private static IServiceCollection CreateAppServiceCollection(string connectionString) =>
+        new ServiceCollection().AddDatabase(connectionString)
                                .AddLogging(config =>
                                {
                                    config.AddConsole();
-                                   config.SetMinimumLevel(LogLevel.Information);
+                                   config.SetMinimumLevel(LogLevel.Warning);
                                }).AddServiceClients();
 
     private static IServiceCollection ApplyMigrations(this IServiceCollection services)

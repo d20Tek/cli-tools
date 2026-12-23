@@ -18,10 +18,14 @@ internal sealed class AddSnapshotCommand(IAnsiConsole console, AppDbContext dbCo
                        .Pipe(i => _dbContext.Collections.GetEntityById(i.Value)
                            .Map(_ => _dbContext.GetTrackPackagesByCollectionIdAsTracking(i.Value)))
                        .BindAsync(p => _client.RetrieveDownloadSnapshots(p))
-                       .IterAsync(s => _console.RenderDownloadSnapshots(s))
-                       .BindAsync(s => _dbContext.UpsertSnapshots(s))
-                       .RenderAsync(_console, s => $"Snapshot downloads saved for {s.Length} tracked packages.");
+                       .BindAsync(SaveSnapshots)
+                       .RenderDownloadResultsAsync(
+                            _console,
+                            s => $"Snapshot downloads saved for {s.Length} tracked packages.");
     }
+
+    private async Task<Result<DownloadResults>> SaveSnapshots(DownloadResults results) =>
+        (await _dbContext.UpsertSnapshots(results.Succeeded)).Map(_ => results);
 
     private CollectionId EnsureIdInput(Identity<CollectionId> id) =>
         id.Iter(r => r.Value = _console.AskIfDefault(r.Value, "Enter the collection id:", Globals.AppPrompt));

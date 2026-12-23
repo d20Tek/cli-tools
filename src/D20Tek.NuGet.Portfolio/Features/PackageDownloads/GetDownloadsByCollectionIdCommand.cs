@@ -28,8 +28,7 @@ internal sealed class GetDownloadsByCollectionIdCommand(
                        .Pipe(i => _dbContext.Collections.GetEntityById(i.Value)
                            .Map(_ => _dbContext.GetTrackPackagesByCollectionId(i.Value)))
                        .BindAsync(p => _client.RetrieveDownloadSnapshots(p))
-                       .IterAsync(s => _console.RenderDownloadSnapshots(s))
-                       .RenderAsync(_console, s => $"Retrieved downloads for {s.Length} tracked packages.");
+                       .RenderDownloadResultsAsync(_console, s => $"Retrieved downloads for {s.Length} tracked packages.");
     }
 
     private CollectionId EnsureIdInput(Identity<CollectionId> id) =>

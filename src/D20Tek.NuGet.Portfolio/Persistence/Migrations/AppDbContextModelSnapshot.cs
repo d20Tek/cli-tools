@@ -15,7 +15,7 @@ namespace D20Tek.NuGet.Portfolio.Persistence.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "9.0.6");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
             modelBuilder.Entity("D20Tek.NuGet.Portfolio.Domain.CollectionEntity", b =>
                 {
@@ -53,7 +53,9 @@ namespace D20Tek.NuGet.Portfolio.Persistence.Migrations
                     b.HasIndex("SnapshotDate")
                         .HasDatabaseName("IX_PackageSnapshot_SnapshotDate");
 
-                    b.HasIndex("TrackedPackageId");
+                    b.HasIndex("TrackedPackageId", "SnapshotDate")
+                        .IsUnique()
+                        .HasDatabaseName("IX_PackageSnapshot_TrackedPackageId_SnapshotDate");
 
                     b.ToTable("PackageSnapshots");
                 });
@@ -87,7 +89,7 @@ namespace D20Tek.NuGet.Portfolio.Persistence.Migrations
                     b.HasOne("D20Tek.NuGet.Portfolio.Domain.TrackedPackageEntity", "TrackedPackage")
                         .WithMany("Snapshots")
                         .HasForeignKey("TrackedPackageId")
-                        .OnDelete(DeleteBehavior.NoAction)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("TrackedPackage");
