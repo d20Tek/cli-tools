@@ -1,0 +1,80 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Overview
+
+A collection of .NET command-line tools for developer tasks, each published as a NuGet `dotnet tool`
+(`create-guid`, `dev-killport`, `dev-log`, `dev-password`, `dev-pomo`, `json-minify`). `D20Tek.NuGet.Portfolio`
+(`nu-port`) is a work-in-progress app that is not packaged (`IsPackable=false`).
+
+## Commands
+
+```bash
+dotnet build                     # build the whole solution (cli-tools.sln)
+dotnet test                      # run all tests (single MSTest project: tests/D20Tek.Tools.UnitTests)
+dotnet test --filter "FullyQualifiedName~DevLog"                    # tests for one tool
+dotnet test --filter "FullyQualifiedName~AddEntryCommandTests"      # one test class
+dotnet test --filter "Name=Execute_WithValidProject_NoAccomplishments_ReturnsSuccess"  # one test
+dotnet run --project src/D20Tek.Tools.DevLog -- add MyProject       # run a tool with args
+```
+
+- `TreatWarningsAsErrors` is on for every project (`Directory.Build.props`), so warnings break the build.
+- Package versions are centrally managed in `Directory.Packages.props`; `PackageReference` entries in csproj files
+  have no `Version`.
+- Most tools target `net10.0`; `CreateGuid` and `Tools.Common` multi-target `net9.0;net10.0`.
+- Release: pushing a `vX.Y.Z` tag on a commit in `main` triggers `.github/workflows/nuget-release.yml`, which packs
+  all packable projects with that version and publishes to GitHub Packages and nuget.org. Notable changes go in
+  `CHANGELOG.md`.
+
+## Architecture
+
+Every tool follows the same shape, built on `D20Tek.Spectre.Console.Extensions` (Spectre.Console.Cli + DI) and
+`D20Tek.Functional` (`Result<T>`, `Error`):
+
+- **`Program.cs`** — `new CommandAppBuilder().WithDIContainer().WithStartup<Startup>()...RunAsync(args)`. Tools with
+  an interactive mode register an `InteractiveCommand` as the default command (prompt loop over sub-commands).
+- **`Startup.cs`** — a `StartupBase` subclass: `ConfigureCommands` registers commands with alias/description/examples
+  (`config.ValidateExamples()` is on, so examples must parse); `ConfigureServices` registers services.
+- **`Commands/`** — Spectre `Command<TSettings>` classes with a nested `Settings` class. `Execute` is a `Result<T>`
+  pipeline (`.Bind/.Map/.Iter`) ending in `.Render(console, successMessage)` from
+  `D20Tek.Tools.Common.Controls.ResultPresenter`, which prints Success/Error markup and returns exit code 0 / -1.
+- **`Services/`** — domain logic behind interfaces; file I/O goes through `IFileSystemAdapter` (in `Tools.Common`)
+  so it can be faked in tests.
+- **`Constants.cs`** — all user-facing strings, markup, and a nested `Errors` class of `Error.Validation/NotFound`
+  values. Tests assert against these constants.
+- **`GlobalUsings.cs`** per project.
+
+`D20Tek.Tools.Common` holds shared console extensions, `ResultPresenter`, `CommandHeader`, and the file-system adapter.
+
+`D20Tek.NuGet.Portfolio` is structured differently: vertical-slice `Features/` folders, EF Core + SQLite
+(`nu-port.db`) in `Persistence/` with migrations applied on startup (`AppServiceCollection`), and an `HttpClient`
+that scrapes nuget.org (`NuGetScrapingClient`, HtmlAgilityPack). `AppContextFactory` is the design-time factory for
+`dotnet ef` migrations. Remaining work is tracked in `src/D20Tek.NuGet.Portfolio/remaining-tasks.md`.
+
+### Tests
+
+- One test project with a folder per tool (`tests/D20Tek.Tools.UnitTests/<Tool>/`); tools expose internals via
+  `InternalsVisibleTo`.
+- Command tests run the real Spectre app in-process via `CommandAppBuilderTestContext` (from
+  `D20Tek.Spectre.Console.Extensions.Testing`): a per-tool `TestContextFactory` builds it with a `ServiceCollection`
+  of fakes (`Fakes/` folder, often a `FakeStartup`), tests push input with `context.Console.TestInput` and call
+  `context.Run([...])`, then assert on `ExitCode` and `Output`.
+- Tests run in parallel at method level (`MSTestSettings.cs`); `End2EndTests` classes are marked `[DoNotParallelize]`
+  because they share real console/file state — do the same for any new E2E tests.
+
+## Conventions (from `.github/copilot-instructions.md`)
+
+- When completing tasks from a `plans/*-tasks.md` file, update that task's status in the file.
+- Aim for near-100% block coverage; test all branches.
+- When tests fail, fix production code to match intended behavior rather than changing test expectations.
+- Max line length 120. Keep parameter/argument lists on one line if they fit; otherwise one per line.
+- No `#region`s. No XML doc comments on methods unless requested.
+- Tests: lowercase `// arrange`, `// act`, `// assert` comments, with assert separated from act (except when asserting
+  an exception).
+- Use MSTest 4 APIs: `Assert.ThrowsExactly<T>` (not `ThrowsException`), `Assert.HasCount(n, collection)` (not
+  `AreEqual(n, collection.Count)`).
+- Record-type tests: a constructor test, one `With` test (change all properties, `AreNotSame`), and
+  equality/inequality tests; only add more for custom methods. (The Copilot rules cite a `DocumentDataTests` template,
+  but it doesn't exist in this repo.)
+- If a test class has more than 12 normal tests, put exception tests in a separate `<Class>Tests.Exceptions.cs` file.
