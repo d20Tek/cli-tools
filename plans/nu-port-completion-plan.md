@@ -1,0 +1,349 @@
+# NuPort (`nu-port`) - Completion Plan
+
+> Status: Proposed, not started
+> Date: 2026-12-23
+> Project: `src/D20Tek.NuGet.Portfolio`
+> Builds on: `src/D20Tek.NuGet.Portfolio/remaining-tasks.md` (mapped to this plan in section 7)
+
+## 1. Goal
+
+Track NuGet download numbers automatically every day, and show totals, deltas, and trends clearly in
+the terminal.
+
+NuPort is done when:
+
+- A daily scheduled run records every tracked package with no prompts.
+- A missed day, a failed lookup, or a repeated run never corrupts or loses history.
+- One command shows how the whole portfolio is doing: totals, 1-day and 7-day gains, and trend.
+- Week, month, and year views show gains, not only cumulative counts.
+- The data can be exported.
+
+**Estimate:** eight slices, about two days of work at the recent MythWeaver pace of roughly five
+slices a day. Slices 1 to 3 come first, because the NuGet search API returns only current totals. A day
+without a snapshot can't be filled in later.
+
+## 2. Current state
+
+These findings come from reading the code. Nothing was run, so slice 1 starts by reproducing each
+problem with a failing test.
+
+### 2.1 What works today
+
+| Area | State |
+|---|---|
+| Collections and tracked packages | Add, edit, delete, and list, with tests |
+| Current downloads | By package, by collection, and for all packages, with tests |
+| Snapshots | Add, delete by date, and list today, with tests. The week view exists but is untested |
+| Storage | EF Core and SQLite, with migrations |
+| Interactive mode | Working |
+| .NET 10 | Done (task 0 in `remaining-tasks.md` is out of date) |
+
+### 2.2 Problems to fix
+
+| # | Problem | Where | Effect |
+|---|---|---|---|
+| P1 | Existing snapshots are matched by date only, not by package | `AppDbSnapshotOperations.GetSnapshotByDate` | A second run on the same day, or a run for a second collection, writes every count to one row. The console output still looks right |
+| P2 | The database path is relative (`Data Source=nu-port.db`) | `Persistence/DependencyInjection.cs` | The database used depends on the working directory, so a scheduled run can create a new, empty one |
+| P3 | One failed lookup ends the run | `DownloadsHelper.RetrieveDownloadSnapshots` | Nothing is saved for any package |
+| P4 | Zero downloads is treated as an error | `NuGetScrapingClient`, `PackageSnapshotEntity` | A newly published package triggers P3 |
+| P5 | Totals add up every row in the range | `DownloadsTableBuilder.WithTotals`, used by the week view | Cumulative counts are added once per day, so the total is several times too high |
+| P6 | Deleting a package that has snapshots probably fails | `PackageSnapshotConfiguration` sets `NoAction`, while `TrackedPackageConfiguration` sets `Cascade`; the latest migration has no cascade | Foreign key error for the package, and for a collection that contains it |
+| P7 | Console logging is on at `Information` | `AppServiceCollection` | EF Core and HTTP messages can mix with command output |
+
+The current tests miss P1 because each one saves either on an empty date, or over a single existing
+snapshot that belongs to the same package.
+
+### 2.3 What is missing
+
+- Collecting every package with one command, and a schedule to run it.
+- Any delta, growth, or trend calculation.
+- Month and year views, a dashboard, and a single-package view.
+- Export.
+- Packaging. The project has `PackAsTool` and `IsPackable` set to `false`.
+
+## 3. Design
+
+### 3.1 Data source: one search query per owner
+
+NuPort currently downloads and parses one nuget.org page per package. The NuGet search API can return
+all of an owner's packages in one request:
+
+```
+GET {SearchQueryService}?q=owner:DarthPedro&take=1000&prerelease=true&semVerLevel=2.0.0
+```
+
+Checked on 2026-12-23: this reports 52 hits for `DarthPedro`, the same number as the nuget.org
+profile page. Each result has `id`, `totalDownloads`, and a `versions` array with downloads per version.
+
+- Get the search URL from the service index (`https://api.nuget.org/v3/index.json`) instead of
+  hard-coding a search host.
+- Packages with a known owner are fetched with one query per owner. Other packages are looked up one at
+  a time with `packageid:`, as `NuGetSearchClient` already does.
+- `NuGetScrapingClient` is removed once the new client is in use, along with `HtmlAgilityPack`.
+- nuget.org limits `take` to 1,000, which is enough here.
+- Unlisted packages don't appear in search results. Report them as not found, keep their history, and
+  never record a zero for them.
+
+```csharp
+public sealed record PackageDownloads(string PackageId, long Total, IReadOnlyList<VersionDownloads> Versions);
+
+public sealed record VersionDownloads(string Version, long Downloads);
+
+public interface INuGetSearchClient
+{
+    Task<Result<PackageDownloads>> GetPackageAsync(string packageId, CancellationToken token);
+
+    Task<Result<PackageDownloads[]>> GetByOwnerAsync(string owner, CancellationToken token);
+}
+```
+
+### 3.2 Storage
+
+- **Location:** `nu-port.db` in a `d20Tek/nu-port` folder under `Environment.SpecialFolder.LocalApplicationData`.
+  A `NU_PORT_DB` environment variable overrides it.
+- **Tests must use the override.** The test run already creates a `nu-port.db` in its output folder. With
+  the new default location, it would open the real database instead.
+- **Old databases aren't moved automatically.** The only populated one found is
+  `bin/Debug/net9.0/nu-port.db`, with two packages for 2025-07-18. Copy it by hand if that day is worth keeping.
+
+Schema changes:
+
+| Change | Reason |
+|---|---|
+| Unique index on `PackageSnapshots (TrackedPackageId, SnapshotDate)` | The database enforces one row per package per day (P1) |
+| Cascade delete from tracked package to snapshots, set in one configuration | Deleting a package works (P6) |
+| `TrackedPackages.Owner` (nullable) | Groups packages into owner queries |
+| New `PackageVersionSnapshots (TrackedPackageId, Version, SnapshotDate, Downloads)` | Release adoption history (decision D1) |
+
+Version rows are written only when a count has changed since that version's last saved row, which keeps
+the table small.
+
+### 3.3 Collecting snapshots
+
+`snapshot add --all` runs without prompts:
+
+1. Load all tracked packages and group them by owner.
+2. Fetch each group, then look up the packages with no owner.
+3. Upsert by package and date. Running twice in a day updates that day's rows.
+4. Save every package that succeeded, even if others failed.
+5. Print a one-line summary, and list any failures.
+
+| Exit code | Meaning |
+|---|---|
+| `0` | Every package was saved |
+| `1` | Some packages were saved, and some failed |
+| `-1` | Nothing was saved |
+
+### 3.4 Delta rules
+
+All calculations go in one pure class, `DownloadTrendCalculator`, with no console or database access.
+
+| Value | Rule |
+|---|---|
+| Latest | The newest snapshot on or before the report date |
+| Gain over N days | Latest minus the baseline: the newest snapshot on or before N days before Latest |
+| Inexact baseline | If the baseline is older than exactly N days, show the gain with `~` |
+| No baseline | Show `-`, never `0` |
+| Change against the previous period | `(gain - previous gain) / previous gain`. Show `-` when the previous gain is missing, zero, or negative |
+| Decreases | Show negative gains as they are. Don't clamp them to zero |
+| Portfolio total | The sum of each package's Latest. Never a sum across dates (P5) |
+| Portfolio gain | The sum over packages that have a baseline, noting how many were left out |
+
+A 7-day gain needs 8 daily snapshots, which is the range `DateRange.ForWeekEnding` already returns.
+
+**Example:** with 1,000 on Dec 10, 1,095 on Dec 17, and 1,229 on Dec 24, the 7-day gain on Dec 24 is 134.
+The previous gain is 95, so the change is +41%.
+
+### 3.5 Commands
+
+| Command | Purpose | Slice |
+|---|---|---|
+| `package import --owner <name> --collection-id <id>` | Track all of an owner's packages, skipping any already tracked | 2 |
+| `snapshot add --all [--quiet]` | Save today's counts for every package | 3 |
+| `snapshot week`, `month`, `year` | Gains and trends for a collection, or `--all` | 5 |
+| `dashboard` (alias `dash`) | Portfolio overview | 6 |
+| `package show --id <id>` | One package in detail | 7 |
+| `snapshot export --format csv\|json --output <file>` | Export history | 8 |
+
+Existing commands and aliases stay the same.
+
+### 3.6 Visuals
+
+All numbers below are made up.
+
+**Dashboard**
+
+```
+Portfolio   52 packages   219,455 downloads   +143 today   +1,012 this week
+
+Package                         Total    +1d    +7d   vs prev   8 weeks
+Spectre.Console.Extensions     24,087    +38   +291   ▲  12%    ▂▃▂▄▅▄▆█
+d20tek-dicenotation            11,696    +22   +134   ▲  41%    ▁▁▂▂▃▅▇█
+D20Tek.Functional               8,664     +9    +71   ▼   8%    ▆▅▅▄▄▃▃▂
+
+Top gainers this week
+Spectre.Console.Extensions  ██████████████████████ 291
+d20tek-dicenotation         ██████████ 134
+D20Tek.Functional           █████ 71
+```
+
+**Package detail**
+
+```
+d20tek-dicenotation     11,696 total     +134 this week     ▲ 41%
+
+Daily gains, last 14 days
+  30 ┤                                   █
+  20 ┤       █           █   █       █   █
+  10 ┤   █   █   █       █   █   █   █   █
+   0 ┼────────────────────────────────────
+
+Downloads by version, last 7 days
+5.2.2  ██████████████████ 88
+5.2.1  ██████ 31
+other  ███ 15
+```
+
+Rendering rules:
+
+- **Tables and bars** use Spectre.Console's `Table` and `BarChart`.
+- **Sparkline and column chart** are small custom renderables, because no equivalent was found in the
+  Spectre.Console docs. Build them with no NuPort types, so they can move to
+  `D20Tek.Spectre.Console.Extensions` later.
+- **Sparklines show gains, not totals.** A cumulative total only climbs, so its shape says very little.
+- **Cell size depends on the view:** daily cells for week and month, weekly cells for the dashboard, and
+  monthly cells for year. Weekly cells even out weekend dips.
+- **Each sparkline has its own scale.** It compares a package with itself, and the numbers compare
+  packages with each other.
+- **Missing data** is drawn as `·`, not as zero.
+- **Color is never the only signal.** Gains and drops also use `▲` and `▼`. Provide an ASCII fallback
+  when the terminal has no Unicode support.
+- **Narrow terminals** drop columns in this order: `vs prev`, `+1d`, then the trend.
+
+## 4. Plan
+
+Each slice ends with passing tests and something usable.
+
+### Slice 1 - Make snapshots trustworthy
+
+- [ ] Write failing tests for P1 to P6: same-day rerun with two packages, a second collection on the same
+      day, one failed lookup, a zero count, a multi-day total, and deleting a package that has snapshots
+- [ ] Match existing snapshots by package and date, and add the unique index
+- [ ] Return per-package successes and failures instead of stopping at the first failure
+- [ ] Allow zero downloads
+- [ ] Total only the latest snapshot per package
+- [ ] Set cascade delete in one configuration, and add the migration
+- [ ] Move the database to the user profile, with the `NU_PORT_DB` override used by tests
+- [ ] Limit framework logging to warnings
+
+**Done when:** running `snapshot add` twice, from two different folders, leaves one correct row per package.
+
+### Slice 2 - Fetch by owner and import
+
+- [ ] New search client with owner and single-package lookups, using the service index
+- [ ] Add `Owner` to tracked packages, with a migration
+- [ ] `package import --owner`, matching existing package ids without regard to case
+- [ ] Remove the scraping client and `HtmlAgilityPack`
+
+**Done when:** `package import --owner DarthPedro --collection-id 1` tracks all 52 packages, and running it
+again adds none.
+
+### Slice 3 - Automatic daily collection
+
+- [ ] `snapshot add --all`, with `--quiet` and the exit codes in section 3.3
+- [ ] Save version downloads (decision D1)
+- [ ] Publish a local build, and register the scheduled task (section 5)
+
+**Done when:** the task has saved snapshots on two days in a row with nobody running it.
+
+### Slice 4 - Delta calculations
+
+- [ ] `DownloadTrendCalculator`, following section 3.4
+- [ ] Let tests create snapshots for any date (`PackageSnapshotEntity.Create` always uses today)
+- [ ] Tests for missed days, a first day, a decrease, a zero previous gain, and month and year boundaries
+
+**Done when:** every rule in section 3.4 has a test.
+
+### Slice 5 - Week, month, and year views
+
+- [ ] Sparkline renderable, with tests
+- [ ] One shared range view behind `week`, `month`, and `year`, replacing `ListWeekByCollectionCommand`
+- [ ] Remove `[ExcludeFromCodeCoverage]` from the range query and `DateRange`
+
+**Done when:** all three views show totals, gains, change, and trend for a collection or for `--all`.
+
+### Slice 6 - Dashboard
+
+- [ ] Portfolio summary line, package table, and top gainers chart
+- [ ] `--top <n>` and `--sort total|day|week|change`
+- [ ] Narrow-terminal and ASCII behavior
+
+**Done when:** `nu-port dash` shows the whole portfolio, and is readable at 80 columns.
+
+### Slice 7 - Package detail
+
+- [ ] Column chart renderable, with tests
+- [ ] `package show`, with daily gains and downloads by version
+
+**Done when:** the uptake of a new release can be seen without opening nuget.org.
+
+### Slice 8 - Export and packaging
+
+- [ ] CSV and JSON export, with ISO dates and culture-independent numbers
+- [ ] Read the version from the assembly instead of `Globals.AppVersion`
+- [ ] README section and changelog entry
+- [ ] Package as a dotnet tool (decision D2)
+
+**Done when:** exported files open correctly, and the tool installs with `dotnet tool install`.
+
+## 5. Daily schedule on Windows
+
+Until NuPort is packaged, publish it to a fixed folder. From the repo root:
+
+```powershell
+$bin = "$env:LOCALAPPDATA\d20Tek\nu-port\bin"
+dotnet publish src\D20Tek.NuGet.Portfolio -c Release -o $bin
+
+$action   = New-ScheduledTaskAction -Execute "$bin\nu-port.exe" -Argument "snapshot add --all --quiet"
+$trigger  = New-ScheduledTaskTrigger -Daily -At "12:10"
+$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries `
+                                         -DontStopIfGoingOnBatteries -RunOnlyIfNetworkAvailable
+Register-ScheduledTask -TaskName "nu-port daily snapshot" -Action $action -Trigger $trigger -Settings $settings
+```
+
+`-StartWhenAvailable` matters on a laptop: a run missed while it was asleep starts when it wakes. If the
+laptop stays off all day, that day has no snapshot, and the delta rules handle the gap.
+
+## 6. Decisions to make
+
+| # | Question | Recommendation |
+|---|---|---|
+| D1 | Save downloads per version? | Yes, from slice 3. The data is already in the response, and past days can't be recovered later |
+| D2 | Publish to nuget.org, or keep it for local use? | Decide at slice 8. Setting `IsPackable` to `true` means the next release tag publishes it with the other tools. Check first that the `nu-port` package id is free |
+| D3 | Track the old packages too, such as `D20Tek.Common`? | Yes, in a separate "Legacy" collection, so they don't crowd the main views |
+| D4 | Run on the laptop, or in the cloud? | Laptop first. Consider a scheduled GitHub Action only if gaps become a problem, because the database would then need shared storage |
+
+**Still to check:** when nuget.org refreshes its download counts each day. If the counts often look
+unchanged at 12:10, move the run later.
+
+## 7. Mapping from `remaining-tasks.md`
+
+| Task | Covered by |
+|---|---|
+| 0. Upgrade to .NET 10 | Already done |
+| 1. Complete the week command | Slice 5 |
+| 2. Month command | Slice 5 |
+| 3. Year command | Slice 5 |
+| 4. `DownloadsHelper` tests | Slice 1 |
+| 5. `DownloadsTableBuilder` tests | Slice 1 |
+| 6. Table rendering for date ranges | Slice 5 |
+| 7. Trends and deltas | Slices 4 and 5 |
+| 8. CSV and JSON export | Slice 8 |
+| 9. Date range query tests | Slice 5 |
+| 10. Dashboard | Slice 6 |
+
+## 8. References
+
+- [NuGet search API](https://learn.microsoft.com/en-us/nuget/api/search-query-service-resource)
+- [nuget.org profile for DarthPedro](https://www.nuget.org/profiles/DarthPedro)
+- [Spectre.Console BarChart](https://spectreconsole.net/console/widgets/bar-chart/)
