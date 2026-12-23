@@ -16,7 +16,7 @@ internal sealed class NuGetScrapingClient(HttpClient httpClient) : INuGetSearchC
     private static string GetDownloadUrl(string packageId) => $"packages/{packageId}";
     private static string GetCacheKey(string packageId) => $"NuGet.Package.{packageId.ToLowerInvariant()}";
 
-    private static readonly IMemoryCache _cache = new MemoryCache(new MemoryCacheOptions());
+    private readonly IMemoryCache _cache = new MemoryCache(new MemoryCacheOptions());
     private readonly HttpClient _httpClient = httpClient;
 
     public async Task<Result<long>> GetTotalDownloadsAsync(string packageId) =>

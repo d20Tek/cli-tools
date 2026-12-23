@@ -9,7 +9,7 @@ internal class NuGetSearchClient(HttpClient httpClient) : INuGetSearchClient
 {
     private const string _dataNode = "data";
     private const string _downloadsProperty = "totalDownloads";
-    private static readonly IMemoryCache _cache = new MemoryCache(new MemoryCacheOptions());
+    private readonly IMemoryCache _cache = new MemoryCache(new MemoryCacheOptions());
 
     private static string GetBaseUrl(string packageId) => $"query?q=packageid:{packageId}&prerelease=true";
     private static string GetCacheKey(string packageId) => $"NuGet.Package.{packageId.ToLowerInvariant()}";
