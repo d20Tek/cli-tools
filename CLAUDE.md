@@ -68,6 +68,11 @@ package totals, writes a `PackageVersionSnapshots` row only when a version's cou
 and appends a `SnapshotRuns` record (`AddSnapshotCommand`, `AppDbSnapshotOperations.SaveDownloadResults`).
 Package totals come from `totalDownloads`, never from summing versions, because unlisted versions are left out.
 
+Trend views: `snapshot week|month|year` (`TrendViewCommand`, one subclass per `TrendView`) load each package's
+history (`GetDownloadHistory`) and run the pure `Domain/Trends/DownloadTrendCalculator`. Periods step back from
+the latest date by a count (`TrendPeriod.StepBack(date, n)`) so month ends do not drift. `Sparkline` is a
+NuPort-free Spectre renderable with an ASCII fallback. `SnapshotScope` resolves `-c` / `--all` for snapshot commands.
+
 Add migrations with the repo-local tool (`dotnet tool restore` first):
 
 ```bash

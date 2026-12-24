@@ -1,4 +1,4 @@
-﻿using D20Tek.NuGet.Portfolio.Features.Snapshots;
+using D20Tek.NuGet.Portfolio.Features.Snapshots;
 
 namespace D20Tek.NuGet.Portfolio.Configuration;
 
@@ -26,10 +26,23 @@ internal sealed class SnapshotsCommandConfiguration : ICommandConfiguration
               .WithDescription("Lists the package snapshots for all packages in a collection today.")
               .WithExample(["snapshot", "today", "--collection-id", "1"]);
 
-            bc.AddCommand<ListWeekByCollectionCommand>("week")
+            bc.AddCommand<WeekTrendCommand>("week")
               .WithAlias("w")
-              .WithDescription("Lists the package snapshots for all packages in a collection for the last week.")
-              .WithExample(["snapshot", "week", "--collection-id", "1"]);
+              .WithDescription("Shows download totals, gains, change, and trend for the week ending today or --date.")
+              .WithExample(["snapshot", "week", "--collection-id", "1"])
+              .WithExample(["snapshot", "week", "--all", "--date", "2026-12-24"]);
+
+            bc.AddCommand<MonthTrendCommand>("month")
+              .WithAlias("m")
+              .WithDescription("Shows download totals, gains, change, and trend for the month ending today or --date.")
+              .WithExample(["snapshot", "month", "--collection-id", "1"])
+              .WithExample(["snapshot", "month", "--all"]);
+
+            bc.AddCommand<YearTrendCommand>("year")
+              .WithAlias("y")
+              .WithDescription("Shows download totals, gains, change, and trend for the year ending today or --date.")
+              .WithExample(["snapshot", "year", "--collection-id", "1"])
+              .WithExample(["snapshot", "year", "--all"]);
         })
         .WithAlias("snap")
         .WithAlias("s");

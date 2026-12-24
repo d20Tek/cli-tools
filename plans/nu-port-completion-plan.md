@@ -1,6 +1,6 @@
 # NuPort (`nu-port`) - Completion Plan
 
-> Status: In progress - slices 1, 2a, 2b, 3, and 4 done
+> Status: In progress - slices 1 through 5 done
 > Date: 2026-12-23
 > Project: `src/D20Tek.NuGet.Portfolio`
 > Builds on: `src/D20Tek.NuGet.Portfolio/remaining-tasks.md` (mapped to this plan in section 7)
@@ -327,11 +327,15 @@ success, and returns the exit codes in section 3.3. Until slice 9, run it by han
 
 ### Slice 5 - Week, month, and year views
 
-- [ ] Sparkline renderable, with tests
-- [ ] One shared range view behind `week`, `month`, and `year`, replacing `ListWeekByCollectionCommand`
-- [ ] Remove `[ExcludeFromCodeCoverage]` from the range query and `DateRange`
+- [x] Sparkline renderable, with tests (`Features/Helpers/Rendering`, ASCII fallback)
+- [x] One shared range view behind `week`, `month`, and `year` (`TrendViewCommand`), replacing `ListWeekByCollectionCommand`
+- [x] Remove `[ExcludeFromCodeCoverage]` from the range query and `DateRange` (both deleted: nothing used them)
 
 **Done when:** all three views show totals, gains, change, and trend for a collection or for `--all`.
+
+Views take `-c <id>` or `--all` (shared `SnapshotScope`, same rules as `snapshot add`) and `-d <date>`. Week uses
+7 daily cells, month 30 daily cells (assumes a wide terminal until slice 6), and year 12 monthly cells. Rows sort
+by gain, largest first.
 
 ### Slice 6 - Dashboard
 

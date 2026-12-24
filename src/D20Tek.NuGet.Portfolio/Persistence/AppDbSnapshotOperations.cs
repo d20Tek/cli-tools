@@ -1,8 +1,8 @@
 ﻿using D20Tek.NuGet.Portfolio.Abstractions;
 using D20Tek.NuGet.Portfolio.Domain;
+using D20Tek.NuGet.Portfolio.Domain.Trends;
 using D20Tek.NuGet.Portfolio.Features.Helpers;
 using Microsoft.EntityFrameworkCore;
-using System.Diagnostics.CodeAnalysis;
 
 namespace D20Tek.NuGet.Portfolio.Persistence;
 
@@ -108,16 +108,14 @@ internal static class AppDbSnapshotOperations
                                            .Include(i => i.TrackedPackage))
                    .ToArray());
 
-    [ExcludeFromCodeCoverage]
-    public static Result<PackageSnapshotEntity[]> GetSnapshotsForCollection(
+    public static Result<IReadOnlyDictionary<int, DownloadPoint[]>> GetDownloadHistory(
         this AppDbContext context,
-        int collectionId,
-        DateRange dateRange) =>
-        Try.Run<PackageSnapshotEntity[]>([ExcludeFromCodeCoverage] () =>
-            context.GetTrackPackagesByCollectionId(collectionId)
-                   .SelectMany(x => context.PackageSnapshots
-                                           .Where(y => y.TrackedPackageId == x.Id && 
-                                                      (y.SnapshotDate >= dateRange.Start && y.SnapshotDate <= dateRange.End))
-                                           .Include(i => i.TrackedPackage))
-                   .ToArray());
+        int[] trackedPackageIds,
+        DateOnly onOrBefore) =>
+        Try.Run<IReadOnlyDictionary<int, DownloadPoint[]>>(() =>
+            context.PackageSnapshots.AsNoTracking()
+                   .Where(s => trackedPackageIds.Contains(s.TrackedPackageId) && s.SnapshotDate <= onOrBefore)
+                   .ToArray()
+                   .GroupBy(s => s.TrackedPackageId)
+                   .ToDictionary(g => g.Key, g => g.ToDownloadPoints()));
 }
