@@ -5,10 +5,13 @@ namespace D20Tek.NuGet.Portfolio.Domain;
 public sealed class TrackedPackageEntity : IEntity
 {
     public const int PackageIdMaxLength = 256;
+    public const int OwnerMaxLength = 64;
 
     public int Id { get; private set; }
 
     public string PackageId { get; private set; } = string.Empty;
+
+    public string? Owner { get; private set; }
 
     public DateOnly DateAdded { get; private set; }
 
@@ -31,9 +34,10 @@ public sealed class TrackedPackageEntity : IEntity
         DateAdded = dateAdded;
     }
 
-    public static Result<TrackedPackageEntity> Create(string packageId) =>
+    public static Result<TrackedPackageEntity> Create(string packageId, string? owner = null) =>
         Validate(packageId)
-            .Map(() => new TrackedPackageEntity(0, packageId, DateOnly.FromDateTime(DateTimeOffset.Now.LocalDateTime)));
+            .Map(() => new TrackedPackageEntity(0, packageId, DateOnly.FromDateTime(DateTimeOffset.Now.LocalDateTime)))
+            .Bind(p => p.SetOwner(owner));
 
     public Result<TrackedPackageEntity> Update(string packageId) =>
         Validate(packageId).Map(() =>
@@ -41,6 +45,16 @@ public sealed class TrackedPackageEntity : IEntity
             PackageId = packageId;
             return this;
         });
+
+    public Result<TrackedPackageEntity> SetOwner(string? owner)
+    {
+        var value = string.IsNullOrWhiteSpace(owner) ? null : owner.Trim();
+        if (value?.Length > OwnerMaxLength)
+            return Result<TrackedPackageEntity>.Failure(Errors.OwnerMaxLength);
+
+        Owner = value;
+        return this;
+    }
 
     public bool IsInCollection(int collectionId) => Collections.Any(c => c.CollectionId == collectionId);
 

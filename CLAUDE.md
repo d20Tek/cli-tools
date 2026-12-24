@@ -48,8 +48,10 @@ Every tool follows the same shape, built on `D20Tek.Spectre.Console.Extensions` 
 `D20Tek.Tools.Common` holds shared console extensions, `ResultPresenter`, `CommandHeader`, and the file-system adapter.
 
 `D20Tek.NuGet.Portfolio` is structured differently: vertical-slice `Features/` folders, EF Core + SQLite
-in `Persistence/` with migrations applied on startup (`AppServiceCollection`), and an `HttpClient` that scrapes
-nuget.org (`NuGetScrapingClient`, HtmlAgilityPack). The database is `%LOCALAPPDATA%\d20Tek\nu-port\nu-port.db`,
+in `Persistence/` with migrations applied on startup (`AppServiceCollection`), and `NuGetSearchClient`, which reads
+the search URL from the NuGet service index and queries by package id or by owner (packages with an `Owner` are
+fetched with one query per owner). Its tests use `RoutingHttpMessageHandler`; command tests fake
+`INuGetSearchClient` (`FakeNuGetSearchClient`, `MappedNuGetSearchClient`). The database is `%LOCALAPPDATA%\d20Tek\nu-port\nu-port.db`,
 overridable with the `NU_PORT_DB` environment variable (`DatabaseLocation`); tests must never use the default path,
 so they pass a `TempDatabaseFile` connection string or use the in-memory `InMemoryDbContext`. `AppContextFactory`
 is the design-time factory for migrations. Work in progress is tracked in `plans/nu-port-completion-plan.md`.

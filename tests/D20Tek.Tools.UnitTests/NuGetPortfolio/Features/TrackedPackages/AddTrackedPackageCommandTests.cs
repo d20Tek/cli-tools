@@ -52,7 +52,7 @@ public class AddTrackedPackageCommandTests
         var context = CommandAppContextFactory.CreateWithMemoryDb(db);
 
         // act
-        var result = await context.RunAsync(["package", "add", "--package-id", "TEST.PACKAGE.1", "--collection-id", "2"]);
+        var result = await context.RunAsync(["package", "add", "-p", "TEST.PACKAGE.1", "--collection-id", "2"]);
 
         // assert
         Assert.AreEqual(Globals.S_OK, result.ExitCode);
@@ -85,7 +85,7 @@ public class AddTrackedPackageCommandTests
         var context = CommandAppContextFactory.CreateWithMemoryDb(db);
 
         // act
-        var result = await context.RunAsync(["package", "add", "--package-id", "Test.Package.1", "--collection-id", "1"]);
+        var result = await context.RunAsync(["package", "add", "-p", "Test.Package.1", "--collection-id", "1"]);
 
         // assert
         Assert.AreEqual(Globals.E_FAIL, result.ExitCode);
@@ -126,6 +126,21 @@ public class AddTrackedPackageCommandTests
         Assert.AreEqual(Globals.E_FAIL, result.ExitCode);
         Assert.Contains("Error:", result.Output);
         Assert.Contains("not found", result.Output);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_WithOwner_CreatesTrackedPackageWithOwner()
+    {
+        // arrange
+        var db = CreateDatabaseWithCollections();
+        var context = CommandAppContextFactory.CreateWithMemoryDb(db);
+
+        // act
+        var result = await context.RunAsync(["package", "add", "-p", "test-package-1", "-o", "DarthPedro"]);
+
+        // assert
+        Assert.AreEqual(Globals.S_OK, result.ExitCode);
+        Assert.AreEqual("DarthPedro", db.TrackedPackages.Single().Owner);
     }
 
     private AppDbContext CreateDatabaseWithCollections() =>

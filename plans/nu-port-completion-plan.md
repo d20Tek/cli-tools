@@ -1,6 +1,6 @@
 # NuPort (`nu-port`) - Completion Plan
 
-> Status: In progress - slices 1 and 2a done
+> Status: In progress - slices 1, 2a, and 2b done
 > Date: 2026-12-23
 > Project: `src/D20Tek.NuGet.Portfolio`
 > Builds on: `src/D20Tek.NuGet.Portfolio/remaining-tasks.md` (mapped to this plan in section 7)
@@ -49,7 +49,7 @@ problem with a failing test.
 | P5 | Totals add up every row in the range | `DownloadsTableBuilder.WithTotals`, used by the week view | Cumulative counts are added once per day, so the total is several times too high |
 | P6 | Deleting a package that has snapshots probably fails | `PackageSnapshotConfiguration` sets `NoAction`, while `TrackedPackageConfiguration` sets `Cascade`; the latest migration has no cascade | Foreign key error for the package, and for a collection that contains it |
 | P7 | Console logging is on at `Information` | `AppServiceCollection` | EF Core and HTTP messages can mix with command output |
-| P8 | The scraper sums the package page's version table, which lists only the newest 20 versions | `NuGetScrapingClient` | Packages with more than 20 versions are undercounted. Found 2026-12-23: `d20tek-dicenotation` read 6,864 against 11,696 on nuget.org. Fixed in slice 2b. No real snapshots are being saved until then |
+| P8 | The scraper sums the package page's version table, which lists only the newest 20 versions | `NuGetScrapingClient` | Packages with more than 20 versions are undercounted. Found 2026-12-23: `d20tek-dicenotation` read 6,864 against 11,696 on nuget.org. Fixed in slice 2b: the search API total now matches nuget.org (11,696 on 2026-12-23) |
 
 The current tests miss P1 because each one saves either on an empty date, or over a single existing
 snapshot that belongs to the same package.
@@ -85,16 +85,19 @@ profile page. Each result has `id`, `totalDownloads`, and a `versions` array wit
 - Unlisted packages don't appear in search results. Report them as not found, keep their history, and
   never record a zero for them.
 
-```csharp
-public sealed record PackageDownloads(string PackageId, long Total, IReadOnlyList<VersionDownloads> Versions);
+As built in slice 2b (the record is `NuGetPackageDownloads` because `PackageDownloads` is already a feature
+namespace):
 
+```csharp
 public sealed record VersionDownloads(string Version, long Downloads);
+
+public sealed record NuGetPackageDownloads(string PackageId, string[] Owners, long Total, VersionDownloads[] Versions);
 
 public interface INuGetSearchClient
 {
-    Task<Result<PackageDownloads>> GetPackageAsync(string packageId, CancellationToken token);
+    Task<Result<NuGetPackageDownloads>> GetPackageAsync(string packageId, CancellationToken token = default);
 
-    Task<Result<PackageDownloads[]>> GetByOwnerAsync(string owner, CancellationToken token);
+    Task<Result<NuGetPackageDownloads[]>> GetByOwnerAsync(string owner, CancellationToken token = default);
 }
 ```
 
@@ -285,13 +288,13 @@ collection keeps the package and its history.
 
 ### Slice 2b - Fetch by owner and import
 
-- [ ] New search client with owner and single-package lookups, using the service index. Fixes P8: add a
+- [x] New search client with owner and single-package lookups, using the service index. Fixes P8: add a
       test with a package that has more than 20 versions, and check `d20tek-dicenotation` against nuget.org
-- [ ] Add `Owner` to tracked packages, with a migration, and `--owner` on `package add` and `package edit`
-- [ ] Collect by owner: one query per owner, with a single lookup as a fallback
-- [ ] `package import --owner`, matching existing package ids without regard to case, filling in a missing
+- [x] Add `Owner` to tracked packages, with a migration, and `--owner` on `package add` and `package edit`
+- [x] Collect by owner: one query per owner, with a single lookup as a fallback
+- [x] `package import --owner`, matching existing package ids without regard to case, filling in a missing
       owner on packages already tracked, and optionally adding them to a collection
-- [ ] Remove the scraping client and `HtmlAgilityPack`
+- [x] Remove the scraping client and `HtmlAgilityPack`
 
 **Done when:** `get-current` matches nuget.org for `d20tek-dicenotation`, and
 `package import --owner DarthPedro --collection-id 1` tracks all 52 packages, and running it again adds none.

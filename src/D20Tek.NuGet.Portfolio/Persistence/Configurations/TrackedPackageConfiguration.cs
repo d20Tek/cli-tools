@@ -18,6 +18,8 @@ internal sealed class TrackedPackageConfiguration : IEntityTypeConfiguration<Tra
                .IsUnique()
                .HasDatabaseName("IX_TrackedPackage_PackageId");
 
+        builder.Property(tp => tp.Owner).HasMaxLength(64);
+
         builder.Property(tp => tp.DateAdded).IsRequired();
 
         builder.HasMany(tp => tp.Snapshots)

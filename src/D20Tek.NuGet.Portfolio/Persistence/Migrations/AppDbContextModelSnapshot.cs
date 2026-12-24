@@ -84,6 +84,10 @@ namespace D20Tek.NuGet.Portfolio.Persistence.Migrations
                     b.Property<DateOnly>("DateAdded")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Owner")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("PackageId")
                         .IsRequired()
                         .HasMaxLength(256)

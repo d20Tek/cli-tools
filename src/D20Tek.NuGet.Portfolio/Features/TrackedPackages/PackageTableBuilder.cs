@@ -15,6 +15,7 @@ internal sealed class PackageTableBuilder
         _table.AddColumns(
                 new TableColumn("Id").Centered().Width(5),
                 new TableColumn("Package Id").Width(50),
+                new TableColumn("Owner").Width(20),
                 new TableColumn("Collections").Width(40))
               .Pipe(_ => this);
 
@@ -22,8 +23,11 @@ internal sealed class PackageTableBuilder
         (packages.Length == 0).ToIdentity()
                    .Iter(x => x.IfTrueOrElse(
                             () => _table.AddRow("", "No packages exist... please add some."),
-                            () => packages.ForEach(
-                                    p => _table.AddRow(p.Id.ToString(), p.PackageId, CollectionNames(p)))))
+                            () => packages.ForEach(p => _table.AddRow(
+                                    p.Id.ToString(),
+                                    p.PackageId,
+                                    p.Owner is null ? "[grey]-[/]" : Markup.Escape(p.Owner),
+                                    CollectionNames(p)))))
                    .Pipe(_ => this);
 
     private static string CollectionNames(TrackedPackageEntity package) =>

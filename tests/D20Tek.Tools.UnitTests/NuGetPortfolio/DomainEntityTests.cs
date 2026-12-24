@@ -38,6 +38,36 @@ public class DomainEntityTests
     }
 
     [TestMethod]
+    public void TrackedPackageEntity_SetOwner_ShouldTrimOrClearOwner()
+    {
+        // arrange
+        var tracked = TrackedPackageEntity.Create("Test.Package.1", " DarthPedro ").GetValue();
+
+        // act
+        var trimmed = tracked.Owner;
+        tracked.SetOwner("  ");
+
+        // assert
+        Assert.AreEqual("DarthPedro", trimmed);
+        Assert.IsNull(tracked.Owner);
+    }
+
+    [TestMethod]
+    public void TrackedPackageEntity_SetOwnerTooLong_ShouldReturnValidationError()
+    {
+        // arrange
+        var tracked = TrackedPackageEntity.Create("Test.Package.1", "DarthPedro").GetValue();
+
+        // act
+        var result = tracked.SetOwner(new string('x', 65));
+
+        // assert
+        Assert.IsTrue(result.IsFailure);
+        Assert.AreEqual("TrackedPackage.Owner.MaxLength", result.GetErrors()[0].Code);
+        Assert.AreEqual("DarthPedro", tracked.Owner);
+    }
+
+    [TestMethod]
     public void TrackedPackageEntity_AddToCollections_ShouldAddLinks()
     {
         // arrange

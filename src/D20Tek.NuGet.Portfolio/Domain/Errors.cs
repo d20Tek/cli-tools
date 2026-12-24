@@ -17,6 +17,12 @@ internal static class Errors
     public static readonly Error PackageIdMaxLength =
         Error.Validation("TrackedPackage.PackageId.MaxLength", "The tracked package id must be 256 characters or less.");
 
+    public static readonly Error OwnerMaxLength =
+        Error.Validation("TrackedPackage.Owner.MaxLength", "The tracked package owner must be 64 characters or less.");
+
+    public static Error OwnerHasNoPackages(string owner) =>
+        Error.NotFound("NuGet.Owner.NoPackages", $"No packages were found on nuget.org for owner '{owner}'.");
+
     public static Error PackageAlreadyTracked(string packageId) =>
         Error.Conflict("TrackedPackage.AlreadyTracked", $"The package '{packageId}' is already tracked.");
 

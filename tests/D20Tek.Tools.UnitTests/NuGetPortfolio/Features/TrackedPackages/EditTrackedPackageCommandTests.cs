@@ -93,6 +93,42 @@ public class EditTrackedPackageCommandTests
         Assert.AreEqual("TEST.Package.2", db.TrackedPackages.AsNoTracking().Single(p => p.Id == 2).PackageId);
     }
 
+    [TestMethod]
+    public async Task ExecuteAsync_WithOwner_UpdatesOwnerOnlyWhenGiven()
+    {
+        // arrange
+        var db = CreateDatabaseWithPackages();
+
+        // act
+        var withOwner = await CommandAppContextFactory.CreateWithMemoryDb(db)
+            .RunAsync(["package", "edit", "-i", "2", "-p", "Test.Package.2", "-o", "DarthPedro"]);
+        var withoutOwner = await CommandAppContextFactory.CreateWithMemoryDb(db)
+            .RunAsync(["package", "edit", "-i", "2", "-p", "Test.Package.2.Renamed"]);
+
+        // assert
+        Assert.AreEqual(Globals.S_OK, withOwner.ExitCode);
+        Assert.AreEqual(Globals.S_OK, withoutOwner.ExitCode);
+        var package = db.TrackedPackages.AsNoTracking().Single(p => p.Id == 2);
+        Assert.AreEqual("Test.Package.2.Renamed", package.PackageId);
+        Assert.AreEqual("DarthPedro", package.Owner);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_WithTooLongOwner_ReturnsValidationError()
+    {
+        // arrange
+        var db = CreateDatabaseWithPackages();
+        var context = CommandAppContextFactory.CreateWithMemoryDb(db);
+
+        // act
+        var tooLong = new string('x', 65);
+        var result = await context.RunAsync(["package", "edit", "-i", "2", "-p", "Test.Package.2", "-o", tooLong]);
+
+        // assert
+        Assert.AreEqual(Globals.E_FAIL, result.ExitCode);
+        Assert.Contains("owner must be 64 characters or less", result.Output);
+    }
+
     private AppDbContext CreateDatabaseWithPackages() =>
         InMemoryDbContext.InitializeDatabase(
             [

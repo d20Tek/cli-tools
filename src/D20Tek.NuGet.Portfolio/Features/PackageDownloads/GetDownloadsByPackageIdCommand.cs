@@ -34,7 +34,7 @@ internal sealed class GetDownloadsByPackageIdCommand(
 
     private async Task<Result<PackageSnapshotEntity>> RetrieveDownloadSnapshot(TrackedPackageEntity package)
     {
-        var downloads = await _client.GetTotalDownloadsAsync(package.PackageId);
-        return downloads.Map(d => PackageSnapshotEntity.Create(d, package));
+        var downloads = await _client.GetPackageAsync(package.PackageId);
+        return downloads.Map(d => PackageSnapshotEntity.Create(d.Total, package));
     }
 }

@@ -30,6 +30,11 @@ internal sealed class TrackedPackageCommandConfiguration : ICommandConfiguration
               .WithAlias("d")
               .WithDescription("Deletes a tracked package by its numeric id.")
               .WithExample(["package", "delete", "--id", "123"]);
+
+            bc.AddCommand<ImportPackagesCommand>("import")
+              .WithAlias("imp")
+              .WithDescription("Tracks all of an owner's nuget.org packages, optionally adding them to a collection.")
+              .WithExample(["package", "import", "--owner", "DarthPedro", "--collection-id", "1"]);
         })
         .WithAlias("pack")
         .WithAlias("p");

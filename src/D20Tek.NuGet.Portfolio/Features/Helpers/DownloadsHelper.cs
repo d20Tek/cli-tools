@@ -13,21 +13,40 @@ internal static class DownloadsHelper
         this INuGetSearchClient client,
         TrackedPackageEntity[] packages)
     {
+        var ownerResults = await client.GetOwnerPackages(packages);
         List<PackageSnapshotEntity> succeeded = [];
         List<Error> failed = [];
         foreach (var package in packages)
         {
-            var downloads = await client.GetTotalDownloadsAsync(package.PackageId);
+            var downloads = ownerResults.TryGetValue(package.PackageId, out var found)
+                ? found
+                : await client.GetPackageAsync(package.PackageId);
             if (downloads.IsFailure)
             {
                 failed.AddRange(downloads.GetErrors());
                 continue;
             }
 
-            succeeded.Add(PackageSnapshotEntity.Create(downloads.GetValue(), package));
+            succeeded.Add(PackageSnapshotEntity.Create(downloads.GetValue().Total, package));
         }
 
         return new DownloadResults([.. succeeded], [.. failed]);
+    }
+
+    // one query per owner; packages missing from their owner's results fall back to a single lookup.
+    private static async Task<Dictionary<string, NuGetPackageDownloads>> GetOwnerPackages(
+        this INuGetSearchClient client,
+        TrackedPackageEntity[] packages)
+    {
+        var results = new Dictionary<string, NuGetPackageDownloads>(StringComparer.OrdinalIgnoreCase);
+        var owners = packages.Select(p => p.Owner).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase);
+        foreach (var owner in owners)
+        {
+            var ownerPackages = await client.GetByOwnerAsync(owner);
+            ownerPackages.Iter(found => found.ForEach(p => results.TryAdd(p.PackageId, p)));
+        }
+
+        return results;
     }
 
     public static async Task<int> RenderDownloadResultsAsync(
@@ -69,7 +88,9 @@ internal static class DownloadsHelper
     private static int RenderLine(this IAnsiConsole console, string label, string message, int code) =>
         console.ToIdentity().Iter(c => c.MarkupLine($"{label} {Markup.Escape(message)}")).Pipe(_ => code);
 
-    private static string PartialMessage(DownloadResults results, Func<PackageSnapshotEntity[], string> successMessage) =>
+    private static string PartialMessage(
+        DownloadResults results,
+        Func<PackageSnapshotEntity[], string> successMessage) =>
         $"{successMessage(results.Succeeded)} {results.Failed.Length} " +
         $"{(results.Failed.Length == 1 ? "package" : "packages")} failed.";
 }

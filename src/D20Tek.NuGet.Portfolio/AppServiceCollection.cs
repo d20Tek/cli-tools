@@ -32,9 +32,6 @@ internal static class AppServiceCollection
 
     private static IServiceCollection AddServiceClients(this IServiceCollection services) =>
         services.ToIdentity()
-                .Iter(s => s.AddHttpClient<INuGetSearchClient, NuGetScrapingClient>(client =>
-                {
-                    client.BaseAddress = new Uri("https://www.nuget.org/");
-                    client.DefaultRequestHeaders.UserAgent.ParseAdd("NuGet.Portfolio/1.0");
-                })).Get();
+                .Iter(s => s.AddHttpClient<INuGetSearchClient, NuGetSearchClient>(client =>
+                    client.DefaultRequestHeaders.UserAgent.ParseAdd("NuGet.Portfolio/1.0"))).Get();
 }

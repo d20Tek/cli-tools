@@ -90,6 +90,7 @@ public class ListTrackedPackagesCommandTests
             [
                 TestPackage.Create("Test.Package.1", 1, 2),
                 TestPackage.Create("Test.Package.2"),
+                TrackedPackageEntity.Create("Test.Package.3", "DarthPedro").GetValue(),
             ]);
         var context = CommandAppContextFactory.CreateWithMemoryDb(db);
 
@@ -100,6 +101,7 @@ public class ListTrackedPackagesCommandTests
         Assert.AreEqual(Globals.S_OK, result.ExitCode);
         Assert.Contains("Alpha, Zeta", result.Output);
         Assert.Contains("(none)", result.Output);
-        Assert.Contains("2 packages retrieved.", result.Output);
+        Assert.Contains("DarthPedro", result.Output);
+        Assert.Contains("3 packages retrieved.", result.Output);
     }
 }

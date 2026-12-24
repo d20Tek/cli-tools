@@ -15,6 +15,10 @@ internal class EditTrackedPackageCommand(IAnsiConsole console, AppDbContext dbCo
         [CommandOption("-p|--package-id")]
         [Description("The tracked package's NuGet package id.")]
         public string PackageId { get; set; } = "";
+
+        [CommandOption("-o|--owner")]
+        [Description("The package's nuget.org owner. Only changed when this option is given.")]
+        public string? Owner { get; set; }
     }
 
     private readonly IAnsiConsole _console = console;
@@ -26,7 +30,8 @@ internal class EditTrackedPackageCommand(IAnsiConsole console, AppDbContext dbCo
         return await GetEntity(request.Id)
             .Bind(entity => GetRequestInput(request, entity)
                                 .Pipe(input => EnsureNotTrackedByOther(input.PackageId, entity.Id))
-                                .Bind(packageId => entity.Update(packageId)))
+                                .Bind(packageId => entity.Update(packageId))
+                                .Bind(e => request.Owner is null ? e : e.SetOwner(request.Owner)))
             .BindAsync(entity => _dbContext.TrackedPackages.UpdateEntity(entity, _dbContext))
             .RenderAsync(_console, s => $"Updated tracked package: '{s.PackageId}' [Id: {s.Id}].");
     }

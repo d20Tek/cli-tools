@@ -14,6 +14,10 @@ internal sealed class AddTrackedPackageCommand(IAnsiConsole console, AppDbContex
         [CommandOption("-c|--collection-id")]
         [Description("The id of a collection to add the package to (optional).")]
         public int? CollectionId { get; set; }
+
+        [CommandOption("-o|--owner")]
+        [Description("The package's nuget.org owner, used to fetch downloads by owner (optional).")]
+        public string? Owner { get; set; }
     }
 
     private readonly IAnsiConsole _console = console;
@@ -23,7 +27,7 @@ internal sealed class AddTrackedPackageCommand(IAnsiConsole console, AppDbContex
     {
         _console.CommandHeader().Render("Add Tracked Package");
         return await request.Pipe(r => GetRequestInput(r))
-                            .Pipe(r => _dbContext.TrackPackage(r.PackageId, r.CollectionId))
+                            .Pipe(r => _dbContext.TrackPackage(r.PackageId, r.CollectionId, r.Owner))
                             .RenderAsync(_console, MembershipMessages.Added);
     }
 

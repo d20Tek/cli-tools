@@ -138,4 +138,66 @@ public class DownloadsHelperTests
         Assert.AreEqual(Globals.E_FAIL, code);
         Assert.Contains("Error: Collection not found.", console.Output);
     }
+
+    [TestMethod]
+    public async Task RetrieveDownloadSnapshots_WithOwners_QueriesEachOwnerOnceAndLooksUpTheRest()
+    {
+        // arrange
+        TrackedPackageEntity[] packages =
+        [
+            Owned("A.One", "DarthPedro"),
+            Owned("A.Two", "darthpedro"),
+            Owned("B.One", "Other"),
+            TestPackage.Create("NoOwner"),
+        ];
+        var client = new MappedNuGetSearchClient(
+            new() { ["A.One"] = 1, ["A.Two"] = 2, ["B.One"] = 3, ["NoOwner"] = 4 },
+            new() { ["DarthPedro"] = ["A.One", "A.Two"], ["Other"] = ["B.One"] });
+
+        // act
+        var result = await client.RetrieveDownloadSnapshots(packages);
+
+        // assert
+        var downloads = result.GetValue().Succeeded.Select(s => s.Downloads).ToArray();
+        CollectionAssert.AreEqual(new long[] { 1, 2, 3, 4 }, downloads);
+        CollectionAssert.AreEqual(new[] { "DarthPedro", "Other" }, client.OwnerRequests);
+        CollectionAssert.AreEqual(new[] { "NoOwner" }, client.PackageRequests);
+    }
+
+    [TestMethod]
+    public async Task RetrieveDownloadSnapshots_WithPackageMissingFromOwnerResults_FallsBackToSingleLookup()
+    {
+        // arrange
+        TrackedPackageEntity[] packages = [Owned("A.One", "DarthPedro"), Owned("Moved.Package", "DarthPedro")];
+        var client = new MappedNuGetSearchClient(
+            new() { ["A.One"] = 1, ["Moved.Package"] = 5 },
+            new() { ["DarthPedro"] = ["A.One"] });
+
+        // act
+        var result = await client.RetrieveDownloadSnapshots(packages);
+
+        // assert
+        Assert.HasCount(2, result.GetValue().Succeeded);
+        CollectionAssert.AreEqual(new[] { "Moved.Package" }, client.PackageRequests);
+    }
+
+    [TestMethod]
+    public async Task RetrieveDownloadSnapshots_WithFailedOwnerQuery_ReportsEachPackageLookup()
+    {
+        // arrange
+        TrackedPackageEntity[] packages = [Owned("A.One", "DarthPedro"), Owned("A.Two", "DarthPedro")];
+        var client = new ErrorNuGetSearchClient();
+
+        // act
+        var result = await client.RetrieveDownloadSnapshots(packages);
+
+        // assert
+        var downloads = result.GetValue();
+        Assert.IsTrue(downloads.AllFailed);
+        Assert.HasCount(2, downloads.Failed);
+        Assert.Contains("A.Two", downloads.Failed[1].Message);
+    }
+
+    private static TrackedPackageEntity Owned(string packageId, string owner) =>
+        TrackedPackageEntity.Create(packageId, owner).GetValue();
 }

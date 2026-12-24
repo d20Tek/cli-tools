@@ -8,9 +8,8 @@ internal static class DependencyInjection
 {
     public static IServiceCollection AddDatabase(this IServiceCollection services, string connectionString) =>
         services.ToIdentity()
-                .Iter(s => s.AddMemoryCache())
-                .Iter(s => s.AddDbContext<AppDbContext>(options => options.UseSqlite(connectionString)
-                                                                          .ConfigureWarnings(IgnoreSqliteRebuildWarning)))
+                .Iter(s => s.AddDbContext<AppDbContext>(options =>
+                    options.UseSqlite(connectionString).ConfigureWarnings(IgnoreSqliteRebuildWarning)))
                 .Get();
 
     // SQLite table rebuilds in migrations always toggle foreign keys outside the transaction.
