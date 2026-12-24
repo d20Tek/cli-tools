@@ -87,6 +87,34 @@ public class TrendFormatterTests
     }
 
     [TestMethod]
+    public void FormatPortfolioGain_WithSomeGains_ReturnsSignedSum()
+    {
+        // arrange
+        var portfolio = new PortfolioTrend(500, 25, 1, 3);
+
+        // act
+        var exact = TrendFormatter.FormatPortfolioGain(portfolio);
+        var inexact = TrendFormatter.FormatPortfolioGain(portfolio, inexact: true);
+
+        // assert
+        Assert.AreEqual("+25", exact);
+        Assert.AreEqual("~+25", inexact);
+    }
+
+    [TestMethod]
+    public void FormatPortfolioGain_WithAllPackagesLeftOut_ReturnsMissing()
+    {
+        // arrange
+        var portfolio = new PortfolioTrend(500, 0, 3, 3);
+
+        // act
+        var result = TrendFormatter.FormatPortfolioGain(portfolio, inexact: true);
+
+        // assert
+        Assert.AreEqual("-", result);
+    }
+
+    [TestMethod]
     public void FormatChange_WithRise_ReturnsGreenUpArrow()
     {
         // arrange

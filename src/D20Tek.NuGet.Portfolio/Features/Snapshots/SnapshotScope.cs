@@ -9,6 +9,8 @@ internal sealed record SnapshotScope(int? CollectionId)
 
     public string Name => CollectionId is int id ? $"collection {id}" : "all";
 
+    public string DisplayName => CollectionId is null ? "all packages" : Name;
+
     public static Result<SnapshotScope> Resolve(
         IAnsiConsole console,
         bool all,

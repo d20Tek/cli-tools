@@ -13,6 +13,11 @@ internal static class TrendFormatter
 
     public static string FormatSigned(long value) => value > 0 ? $"+{value:N0}" : value.ToString("N0");
 
+    public static string FormatPortfolioGain(PortfolioTrend portfolio, bool inexact = false) =>
+        portfolio.PackagesLeftOut == portfolio.PackageCount
+            ? Missing
+            : $"{(inexact ? "~" : "")}{FormatSigned(portfolio.Gain)}";
+
     public static string FormatChange(double? change, bool unicode) =>
         change switch
         {

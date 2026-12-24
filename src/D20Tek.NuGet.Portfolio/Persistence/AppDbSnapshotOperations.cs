@@ -108,14 +108,17 @@ internal static class AppDbSnapshotOperations
                                            .Include(i => i.TrackedPackage))
                    .ToArray());
 
-    public static Result<IReadOnlyDictionary<int, DownloadPoint[]>> GetDownloadHistory(
+    public static Result<PackageHistory[]> GetPackageHistories(
         this AppDbContext context,
-        int[] trackedPackageIds,
+        TrackedPackageEntity[] packages,
         DateOnly onOrBefore) =>
-        Try.Run<IReadOnlyDictionary<int, DownloadPoint[]>>(() =>
-            context.PackageSnapshots.AsNoTracking()
-                   .Where(s => trackedPackageIds.Contains(s.TrackedPackageId) && s.SnapshotDate <= onOrBefore)
-                   .ToArray()
-                   .GroupBy(s => s.TrackedPackageId)
-                   .ToDictionary(g => g.Key, g => g.ToDownloadPoints()));
+        Try.Run<PackageHistory[]>(() =>
+        {
+            var ids = packages.Select(p => p.Id).ToArray();
+            var history = context.PackageSnapshots.AsNoTracking()
+                                 .Where(s => ids.Contains(s.TrackedPackageId) && s.SnapshotDate <= onOrBefore)
+                                 .ToArray()
+                                 .ToLookup(s => s.TrackedPackageId);
+            return packages.Select(p => new PackageHistory(p.PackageId, history[p.Id].ToDownloadPoints())).ToArray();
+        });
 }

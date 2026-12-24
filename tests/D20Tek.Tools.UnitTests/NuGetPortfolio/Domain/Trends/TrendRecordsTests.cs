@@ -109,6 +109,25 @@ public class TrendRecordsTests
     }
 
     [TestMethod]
+    public void PackageHistory_ConstructorAndWith_SetAllProperties()
+    {
+        // arrange
+        DownloadPoint[] points = [new(_to, 10)];
+
+        // act
+        var history = new PackageHistory("Pkg", points);
+        var changed = history with { PackageId = "Other", Points = [] };
+
+        // assert
+        Assert.AreEqual("Pkg", history.PackageId);
+        Assert.AreSame(points, history.Points);
+        Assert.AreNotSame(history, changed);
+        Assert.AreEqual("Other", changed.PackageId);
+        Assert.IsEmpty(changed.Points);
+        Assert.AreNotEqual(history, changed);
+    }
+
+    [TestMethod]
     public void TrendPeriod_StepBack_MovesBackByCount()
     {
         // arrange

@@ -1,6 +1,6 @@
 # NuPort (`nu-port`) - Completion Plan
 
-> Status: In progress - slices 1 through 5 done
+> Status: In progress - slices 1 through 6 done
 > Date: 2026-12-23
 > Project: `src/D20Tek.NuGet.Portfolio`
 > Builds on: `src/D20Tek.NuGet.Portfolio/remaining-tasks.md` (mapped to this plan in section 7)
@@ -339,11 +339,15 @@ by gain, largest first.
 
 ### Slice 6 - Dashboard
 
-- [ ] Portfolio summary line, package table, and top gainers chart
-- [ ] `--top <n>` and `--sort total|day|week|change`
-- [ ] Narrow-terminal and ASCII behavior
+- [x] Portfolio summary line, package table, and top gainers chart (`Features/Dashboard`)
+- [x] `--top <n>` (default 15, `0` for all) and `--sort total|day|week|change` (default week), plus `-c <id>` and `-d <date>`
+- [x] Narrow-terminal and ASCII behavior (`DashboardLayout` measures the fit; `#` bars when there is no Unicode)
 
 **Done when:** `nu-port dash` shows the whole portfolio, and is readable at 80 columns.
+
+Without `-c`, the dashboard covers every tracked package and never prompts. The package column counts as at
+most 32 characters when measuring the fit (longer names are cut with an ellipsis), so at 80 columns only
+`vs prev` is dropped. Spectre's `BarChart` draws `█` even without Unicode, so the ASCII path uses a grid of `#`.
 
 ### Slice 7 - Package detail
 
