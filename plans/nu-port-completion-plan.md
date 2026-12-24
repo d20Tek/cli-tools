@@ -1,9 +1,9 @@
 # NuPort (`nu-port`) - Completion Plan
 
-> Status: In progress - slices 1 through 7 done
+> Status: In progress - slices 1 through 8 done; slice 9 remains
 > Date: 2026-12-23
 > Project: `src/D20Tek.NuGet.Portfolio`
-> Builds on: `src/D20Tek.NuGet.Portfolio/remaining-tasks.md` (mapped to this plan in section 7)
+> Builds on: `src/D20Tek.NuGet.Portfolio/remaining-tasks.md` (mapped in section 7; the file was removed in slice 8)
 
 ## 1. Goal
 
@@ -365,12 +365,16 @@ The dashboard's gainer bars moved to a shared `GainBars` helper, which `package 
 
 ### Slice 8 - Export and packaging
 
-- [ ] CSV and JSON export, with ISO dates and culture-independent numbers
-- [ ] Read the version from the assembly instead of `Globals.AppVersion`
-- [ ] README section and changelog entry
-- [ ] Package as a dotnet tool and publish to nuget.org (decision D2)
+- [x] CSV and JSON export, with ISO dates and culture-independent numbers (`snapshot export`, `--versions`, `--from`/`--to`, `--force`)
+- [x] Read the version from the assembly instead of `Globals.AppVersion`
+- [x] README (`src/D20Tek.NuGet.Portfolio/README.md`) and changelog entry (under v1.1.15)
+- [x] Package as a dotnet tool (decision D2). Publishing happens with the next release tag
 
 **Done when:** exported files open correctly, and the tool installs with `dotnet tool install`.
+
+Verified with a local pack (`1.1.15-local`) installed by `dotnet tool install --tool-path`: `--version`, `package
+import`, `snapshot add --all --quiet`, `dash`, and `snapshot export` all worked against a new database. The package
+is about 20 MB because it carries SQLite native libraries for every platform.
 
 ### Slice 9 - Schedule commands
 

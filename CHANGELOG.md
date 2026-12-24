@@ -2,7 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
-## Upcoming Release v1.0.10 (not yet published)
+## Upcoming Release v1.1.15 (not yet published)
+
+### Added
+
+- New `nu-port` tool (NuGet Portfolio), published to nuget.org for the first time. It tracks the download history
+  of your NuGet packages: `package import --owner` tracks all of an owner's packages, `snapshot add --all` saves a
+  daily snapshot of totals and downloads by version, and `dash`, `snapshot week|month|year`, and `package show`
+  report gains, change against the previous period, trends, and downloads by version. `snapshot export` writes the
+  history to CSV or JSON. Download counts come from the NuGet search API and match nuget.org.
 
 ### Changed
 

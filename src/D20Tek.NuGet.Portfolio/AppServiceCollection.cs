@@ -1,6 +1,7 @@
 ﻿using D20Tek.NuGet.Portfolio.Abstractions;
 using D20Tek.NuGet.Portfolio.Persistence;
 using D20Tek.NuGet.Portfolio.Services;
+using D20Tek.Tools.Common.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -33,5 +34,7 @@ internal static class AppServiceCollection
     private static IServiceCollection AddServiceClients(this IServiceCollection services) =>
         services.ToIdentity()
                 .Iter(s => s.AddHttpClient<INuGetSearchClient, NuGetSearchClient>(client =>
-                    client.DefaultRequestHeaders.UserAgent.ParseAdd("NuGet.Portfolio/1.0"))).Get();
+                    client.DefaultRequestHeaders.UserAgent.ParseAdd("NuGet.Portfolio/1.0")))
+                .Iter(s => s.AddSingleton<IFileSystemAdapter, FileSystemAdapter>())
+                .Get();
 }

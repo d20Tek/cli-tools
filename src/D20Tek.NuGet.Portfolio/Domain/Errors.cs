@@ -31,6 +31,14 @@ internal static class Errors
             "Snapshot.Scope.Required",
             "--quiet needs --collection-id or --all, because a quiet run never prompts for input.");
 
+    public static Error ExportFormatUnknown(string path) =>
+        Error.Validation(
+            "Export.Format.Unknown",
+            $"Can't tell the export format from '{path}'. Use a .csv or .json file, or pass --format.");
+
+    public static Error ExportFileExists(string path) =>
+        Error.Conflict("Export.File.Exists", $"The file '{path}' already exists. Use --force to overwrite it.");
+
     public static Error PackageAlreadyTracked(string packageId) =>
         Error.Conflict("TrackedPackage.AlreadyTracked", $"The package '{packageId}' is already tracked.");
 

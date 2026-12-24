@@ -8,6 +8,8 @@ internal sealed class TrackedPackageCommandConfiguration : ICommandConfiguration
     {
         config.AddBranch("package", bc =>
         {
+            bc.SetDescription("Manages tracked packages and shows one package in detail.");
+
             bc.AddCommand<ListTrackedPackagesCommand>("list")
               .WithAlias("ls")
               .WithDescription("Lists all of your tracked packages.")

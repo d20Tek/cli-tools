@@ -1,0 +1,125 @@
+# nu-port
+A command-line tool that tracks the download history of your NuGet packages. nuget.org shows only today's
+total, so nu-port saves a daily snapshot of every package you track, then shows how downloads are changing:
+daily and weekly gains, trends, top gainers, and downloads by version.
+
+Run nu-port in your favorite console window.
+
+## Features
+- Track every package an owner has published on nuget.org with one command
+- Group packages into collections; a package can be in any number of collections
+- Save a daily snapshot of total downloads and downloads by version
+- Dashboard with portfolio totals, daily and weekly gains, 8-week trends, and top gainers
+- Week, month, and year views with gains, change against the previous period, and sparklines
+- Package detail with a daily gains chart and downloads by version
+- Export the history to CSV or JSON
+- Readable at 80 columns, with an ASCII fallback for terminals without Unicode
+- Supports an interactive mode for multi-command sessions
+
+## Installation
+Install globally using the .NET CLI:
+
+```bash
+dotnet tool install --global nu-port
+```
+
+To update the tool:
+
+```bash
+dotnet tool update --global nu-port
+```
+
+## Quick start
+```bash
+nu-port package import --owner <your nuget.org name> --collection-id 1   # track all of your packages
+nu-port snapshot add --all                                              # save today's counts
+nu-port dash                                                            # see the portfolio
+```
+
+Gains need history: `+1d` appears after the second daily snapshot, `+7d` after a week, and `vs prev` after
+two weeks. Run `snapshot add --all` once a day (see [Daily snapshots](#daily-snapshots)).
+
+## Usage
+```
+USAGE:
+    nu-port [OPTIONS] [COMMAND]
+
+OPTIONS:
+    -h, --help       Prints help information
+    -v, --version    Prints version information
+
+COMMANDS:
+    start          Starts an interactive prompt for managing your NuGet Portfolio
+    dashboard      Shows the portfolio: totals, daily and weekly gains, trends, and top gainers (alias: dash)
+    collection     Manages collections: named lists of tracked packages
+    package        Manages tracked packages and shows one package in detail
+    get-current    Gets current download counts from nuget.org without saving them
+    snapshot       Saves, views, and exports daily download snapshots
+```
+
+Running `nu-port` with no arguments starts **interactive mode**, where you can run multiple commands in a
+single session. Type `exit` to quit or `--help` to list available commands:
+
+```
+nu-port> dash
+nu-port> package show -p d20tek-dicenotation
+nu-port> exit
+```
+
+### Commands
+| Command | Purpose |
+|---|---|
+| `dash [-c <id>] [--top <n>] [--sort total\|day\|week\|change] [-d <date>]` | Portfolio dashboard. Shows every tracked package unless `-c` is given; lists the top 15 (`--top 0` for all) |
+| `package import --owner <name> [--collection-id <id>]` | Track all of an owner's packages, skipping any already tracked |
+| `package add --package-id <id> [--owner <name>] [--collection-id <id>]` | Track one package |
+| `package list` / `edit` / `delete` | List, rename, or stop tracking packages. Deleting a package deletes its history |
+| `package show (-p <nuget id> \| -i <id>) [--days <n>] [-d <date>]` | One package in detail: gains, a daily gains chart, and downloads by version |
+| `collection list` / `add` / `edit` / `delete` | Manage collections. Deleting a collection keeps its packages and their history |
+| `collection add-package` / `remove-package --id <id> --package-id <nuget id>` | Add or remove a package in a collection |
+| `snapshot add (-c <id> \| --all) [--quiet]` | Save today's counts. Running it again on the same day updates that day |
+| `snapshot week` / `month` / `year (-c <id> \| --all) [-d <date>]` | Totals, gains, change, and trend for the period ending today or `--date` |
+| `snapshot today -c <id>` / `snapshot delete -c <id> -d <date>` | List or delete one day's snapshots |
+| `snapshot export (-c <id> \| --all) -o <file> [-f csv\|json] [--versions] [--from <date>] [--to <date>] [--force]` | Export the history |
+| `get-current for-id` / `for-coll` / `for-all` | Check current counts on nuget.org without saving them |
+
+Every command has `--help` with its options and examples. Dates can be written as `2026-12-24`.
+
+### Reading the numbers
+- `~` before a gain means a day was missed, so the gain covers slightly more than the period.
+- `-` means there isn't enough history yet. It never means zero.
+- `vs prev` compares this period's gain with the one before: `▲ 41%` means 41% more downloads than last period.
+- Sparklines and charts show gains, not totals, and missing days are drawn as `·`.
+- Downloads by version start with your first snapshot; until a full week of version history exists, the view
+  says when it started.
+
+## Daily snapshots
+nu-port only knows what it has saved, so run this once a day:
+
+```bash
+nu-port snapshot add --all --quiet
+```
+
+`--quiet` prints nothing on success and never prompts, so it suits a scheduler. It exits with `0` when every
+package was saved, `1` when some failed, and `-1` when nothing was saved. Until nu-port can install the schedule
+itself, add it to Windows Task Scheduler, a systemd timer, or cron.
+
+## Exporting
+```bash
+nu-port snapshot export --all -o downloads.csv
+nu-port snapshot export -c 1 -o versions.json --versions --from 2026-12-01
+```
+
+The format comes from the file extension unless `--format` is given. Package exports have one row per package
+per day (`packageId,date,downloads`); `--versions` exports downloads by version instead
+(`packageId,version,date,downloads`), with a row only on days a version's count changed. Dates are `yyyy-MM-dd`
+and numbers have no thousands separators in every locale. An existing file is only replaced with `--force`.
+
+## Where the data lives
+nu-port keeps its history in a SQLite database at:
+
+- Windows: `%LOCALAPPDATA%\d20Tek\nu-port\nu-port.db`
+- Linux: `~/.local/share/d20Tek/nu-port/nu-port.db`
+- macOS: `~/Library/Application Support/d20Tek/nu-port/nu-port.db`
+
+Set the `NU_PORT_DB` environment variable to use a different file. The database is created and upgraded
+automatically.

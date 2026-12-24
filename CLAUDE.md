@@ -5,8 +5,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Overview
 
 A collection of .NET command-line tools for developer tasks, each published as a NuGet `dotnet tool`
-(`create-guid`, `dev-killport`, `dev-log`, `dev-password`, `dev-pomo`, `json-minify`). `D20Tek.NuGet.Portfolio`
-(`nu-port`) is a work-in-progress app that is not packaged (`IsPackable=false`).
+(`create-guid`, `dev-killport`, `dev-log`, `dev-password`, `dev-pomo`, `json-minify`, and `nu-port` from
+`D20Tek.NuGet.Portfolio`). Packages use the root `README.md` (`Directory.Build.props`), except `nu-port`, whose csproj
+swaps in its own; each tool also has its own README in its project folder.
 
 ## Commands
 
@@ -26,6 +27,9 @@ dotnet run --project src/D20Tek.Tools.DevLog -- add MyProject       # run a tool
 - Release: pushing a `vX.Y.Z` tag on a commit in `main` triggers `.github/workflows/nuget-release.yml`, which packs
   all packable projects with that version and publishes to GitHub Packages and nuget.org. Notable changes go in
   `CHANGELOG.md`.
+- To test a tool package locally, do what the release does: `dotnet build -c Release /p:Version=<v>`, then
+  `dotnet pack -c Release /p:Version=<v> --no-build --output <dir>` (`GeneratePackageOnBuild` breaks a bare `pack`),
+  and `dotnet tool install <id> --tool-path <dir> --add-source <dir> --version <v>`.
 
 ## Architecture
 

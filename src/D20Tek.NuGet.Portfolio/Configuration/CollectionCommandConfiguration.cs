@@ -8,6 +8,8 @@ internal sealed class CollectionCommandConfiguration : ICommandConfiguration
     {
         config.AddBranch("collection", bc =>
         {
+            bc.SetDescription("Manages collections: named lists of tracked packages.");
+
             bc.AddCommand<ListCollectionsCommand>("list")
               .WithAlias("ls")
               .WithDescription("Lists all of your package collections.")

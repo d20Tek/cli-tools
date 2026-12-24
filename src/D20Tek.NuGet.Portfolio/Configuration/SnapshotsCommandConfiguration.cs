@@ -1,3 +1,4 @@
+using D20Tek.NuGet.Portfolio.Features.Export;
 using D20Tek.NuGet.Portfolio.Features.Snapshots;
 
 namespace D20Tek.NuGet.Portfolio.Configuration;
@@ -8,6 +9,8 @@ internal sealed class SnapshotsCommandConfiguration : ICommandConfiguration
     {
         config.AddBranch("snapshot", bc =>
         {
+            bc.SetDescription("Saves, views, and exports daily download snapshots.");
+
             bc.AddCommand<AddSnapshotCommand>("add")
               .WithAlias("a")
               .WithAlias("+")
@@ -43,6 +46,13 @@ internal sealed class SnapshotsCommandConfiguration : ICommandConfiguration
               .WithDescription("Shows download totals, gains, change, and trend for the year ending today or --date.")
               .WithExample(["snapshot", "year", "--collection-id", "1"])
               .WithExample(["snapshot", "year", "--all"]);
+
+            bc.AddCommand<ExportSnapshotsCommand>("export")
+              .WithAlias("x")
+              .WithDescription("Exports download history to a CSV or JSON file.")
+              .WithExample(["snapshot", "export", "--all", "--output", "downloads.csv"])
+              .WithExample(["snapshot", "export", "-c", "1", "-o", "versions.json", "--versions", "--force"])
+              .WithExample(["snapshot", "export", "--all", "-o", "dec.csv", "--from", "2026-12-01"]);
         })
         .WithAlias("snap")
         .WithAlias("s");

@@ -1,6 +1,7 @@
 ﻿using D20Tek.NuGet.Portfolio.Abstractions;
 using D20Tek.NuGet.Portfolio.Domain;
 using D20Tek.NuGet.Portfolio.Domain.Trends;
+using D20Tek.NuGet.Portfolio.Features.Export;
 using D20Tek.NuGet.Portfolio.Features.Helpers;
 using Microsoft.EntityFrameworkCore;
 
@@ -131,4 +132,44 @@ internal static class AppDbSnapshotOperations
                    .Where(v => v.TrackedPackageId == trackedPackageId && v.SnapshotDate <= onOrBefore)
                    .Select(v => new VersionPoint(v.Version, v.SnapshotDate, v.Downloads))
                    .ToArray());
+
+    public static Result<PackageDownloadRow[]> GetPackageDownloadRows(
+        this AppDbContext context,
+        TrackedPackageEntity[] packages,
+        DateOnly from,
+        DateOnly to) =>
+        Try.Run<PackageDownloadRow[]>(() =>
+        {
+            var names = packages.ToDictionary(p => p.Id, p => p.PackageId);
+            var ids = names.Keys.ToArray();
+            return context.PackageSnapshots.AsNoTracking()
+                          .Where(s => ids.Contains(s.TrackedPackageId))
+                          .Where(s => s.SnapshotDate >= from && s.SnapshotDate <= to)
+                          .ToArray()
+                          .Select(s => new PackageDownloadRow(names[s.TrackedPackageId], s.SnapshotDate, s.Downloads))
+                          .OrderBy(r => r.PackageId, StringComparer.OrdinalIgnoreCase)
+                          .ThenBy(r => r.Date)
+                          .ToArray();
+        });
+
+    public static Result<VersionDownloadRow[]> GetVersionDownloadRows(
+        this AppDbContext context,
+        TrackedPackageEntity[] packages,
+        DateOnly from,
+        DateOnly to) =>
+        Try.Run<VersionDownloadRow[]>(() =>
+        {
+            var names = packages.ToDictionary(p => p.Id, p => p.PackageId);
+            var ids = names.Keys.ToArray();
+            return context.PackageVersionSnapshots.AsNoTracking()
+                          .Where(v => ids.Contains(v.TrackedPackageId))
+                          .Where(v => v.SnapshotDate >= from && v.SnapshotDate <= to)
+                          .ToArray()
+                          .Select(v => new VersionDownloadRow(
+                              names[v.TrackedPackageId], v.Version, v.SnapshotDate, v.Downloads))
+                          .OrderBy(r => r.PackageId, StringComparer.OrdinalIgnoreCase)
+                          .ThenBy(r => r.Date)
+                          .ThenBy(r => r.Version, StringComparer.OrdinalIgnoreCase)
+                          .ToArray();
+        });
 }

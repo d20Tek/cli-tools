@@ -2,6 +2,7 @@ using D20Tek.NuGet.Portfolio;
 using D20Tek.NuGet.Portfolio.Abstractions;
 using D20Tek.NuGet.Portfolio.Persistence;
 using D20Tek.Tools.UnitTests.NuGetPortfolio.Fakes;
+using D20Tek.Tools.Common.Services;
 
 namespace D20Tek.Tools.UnitTests.NuGetPortfolio;
 
@@ -23,6 +24,7 @@ public class AppServiceCollectionTests
         Assert.IsNotNull(services.FirstOrDefault(s => s.ServiceType == typeof(ILoggerFactory)));
         Assert.IsNotNull(services.FirstOrDefault(s => s.ServiceType == typeof(INuGetSearchClient)));
         Assert.IsNotNull(provider.GetService<INuGetSearchClient>());
+        Assert.IsInstanceOfType<FileSystemAdapter>(provider.GetService<IFileSystemAdapter>());
         Assert.IsTrue(File.Exists(file.FilePath));
     }
 

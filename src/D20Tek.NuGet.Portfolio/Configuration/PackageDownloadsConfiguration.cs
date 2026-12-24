@@ -8,6 +8,8 @@ internal sealed class PackageDownloadsConfiguration : ICommandConfiguration
     {
         config.AddBranch("get-current", bc =>
         {
+            bc.SetDescription("Gets current download counts from nuget.org without saving them.");
+
             bc.AddCommand<GetDownloadsByPackageIdCommand>("for-id")
               .WithAlias("pid")
               .WithDescription("Gets the current download count for the specified package id.")
