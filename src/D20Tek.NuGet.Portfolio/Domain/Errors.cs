@@ -23,6 +23,14 @@ internal static class Errors
     public static Error OwnerHasNoPackages(string owner) =>
         Error.NotFound("NuGet.Owner.NoPackages", $"No packages were found on nuget.org for owner '{owner}'.");
 
+    public static readonly Error SnapshotScopeConflict =
+        Error.Validation("Snapshot.Scope.Conflict", "Use either --collection-id or --all, not both.");
+
+    public static readonly Error SnapshotScopeRequired =
+        Error.Validation(
+            "Snapshot.Scope.Required",
+            "--quiet needs --collection-id or --all, because a quiet run never prompts for input.");
+
     public static Error PackageAlreadyTracked(string packageId) =>
         Error.Conflict("TrackedPackage.AlreadyTracked", $"The package '{packageId}' is already tracked.");
 

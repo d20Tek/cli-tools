@@ -66,6 +66,10 @@ public class DeleteTrackedPackageCommandTests
                 PackageSnapshotEntity.Create(12, pkg1, new DateOnly(2026, 12, 22)),
                 PackageSnapshotEntity.Create(20, pkg2, new DateOnly(2026, 12, 22)),
             ]);
+        db.PackageVersionSnapshots.AddRange(
+            PackageVersionSnapshotEntity.Create(pkg1, "1.0.0", new DateOnly(2026, 12, 22), 12),
+            PackageVersionSnapshotEntity.Create(pkg2, "2.0.0", new DateOnly(2026, 12, 22), 20));
+        db.SaveChanges();
         db.ChangeTracker.Clear();
         var context = CommandAppContextFactory.CreateWithMemoryDb(db);
 
@@ -78,5 +82,6 @@ public class DeleteTrackedPackageCommandTests
         Assert.AreEqual(1, db.TrackedPackages.Count());
         Assert.AreEqual(1, db.PackageSnapshots.Count());
         Assert.AreEqual(2, db.PackageSnapshots.Single().TrackedPackageId);
+        Assert.AreEqual(2, db.PackageVersionSnapshots.Single().TrackedPackageId);
     }
 }

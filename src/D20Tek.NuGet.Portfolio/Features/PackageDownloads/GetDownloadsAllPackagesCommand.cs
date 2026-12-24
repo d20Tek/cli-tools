@@ -16,5 +16,7 @@ internal sealed class GetDownloadsAllPackagesCommand(
     public override async Task<int> ExecuteAsync(CommandContext context, CancellationToken token) =>
         await _dbContext.GetAllTrackedPackages()
                 .Pipe(_client.RetrieveDownloadSnapshots)
-                .RenderDownloadResultsAsync(_console, s => $"Retrieved downloads for {s.Length} tracked packages.");
+                .RenderDownloadResultsAsync(
+                    _console,
+                    s => $"Retrieved downloads for {s.Succeeded.Length} tracked packages.");
 }

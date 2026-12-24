@@ -16,6 +16,7 @@ internal static class DownloadsHelper
         var ownerResults = await client.GetOwnerPackages(packages);
         List<PackageSnapshotEntity> succeeded = [];
         List<Error> failed = [];
+        Dictionary<TrackedPackageEntity, VersionDownloads[]> versions = [];
         foreach (var package in packages)
         {
             var downloads = ownerResults.TryGetValue(package.PackageId, out var found)
@@ -28,9 +29,10 @@ internal static class DownloadsHelper
             }
 
             succeeded.Add(PackageSnapshotEntity.Create(downloads.GetValue().Total, package));
+            versions[package] = downloads.GetValue().Versions;
         }
 
-        return new DownloadResults([.. succeeded], [.. failed]);
+        return new DownloadResults([.. succeeded], [.. failed]) { Versions = versions };
     }
 
     // one query per owner; packages missing from their owner's results fall back to a single lookup.
@@ -52,23 +54,27 @@ internal static class DownloadsHelper
     public static async Task<int> RenderDownloadResultsAsync(
         this Task<Result<DownloadResults>> result,
         IAnsiConsole console,
-        Func<PackageSnapshotEntity[], string> successMessage) =>
+        Func<DownloadResults, string> successMessage,
+        bool quiet = false) =>
         (await result).Match(
-            r => console.RenderDownloadResults(r, successMessage),
+            r => console.RenderDownloadResults(r, successMessage, quiet),
             e => console.RenderErrors(e));
 
+    // quiet output is for unattended runs: only errors and the partial-failure warning are printed.
     private static int RenderDownloadResults(
         this IAnsiConsole console,
         DownloadResults results,
-        Func<PackageSnapshotEntity[], string> successMessage)
+        Func<DownloadResults, string> successMessage,
+        bool quiet)
     {
         if (results.AllFailed) return console.RenderErrors(results.Failed);
 
-        console.RenderDownloadSnapshots(results.Succeeded);
+        if (!quiet) console.RenderDownloadSnapshots(results.Succeeded);
         console.RenderErrors(results.Failed);
-        return results.HasFailures
-            ? console.RenderLine(WarningLabel, PartialMessage(results, successMessage), Globals.S_PARTIAL)
-            : console.RenderLine(SuccessLabel, successMessage(results.Succeeded), Globals.S_OK);
+        if (results.HasFailures)
+            return console.RenderLine(WarningLabel, PartialMessage(results, successMessage), Globals.S_PARTIAL);
+
+        return quiet ? Globals.S_OK : console.RenderLine(SuccessLabel, successMessage(results), Globals.S_OK);
     }
 
     private static void RenderDownloadSnapshots(this IAnsiConsole console, PackageSnapshotEntity[] snapshots) =>
@@ -90,7 +96,7 @@ internal static class DownloadsHelper
 
     private static string PartialMessage(
         DownloadResults results,
-        Func<PackageSnapshotEntity[], string> successMessage) =>
-        $"{successMessage(results.Succeeded)} {results.Failed.Length} " +
+        Func<DownloadResults, string> successMessage) =>
+        $"{successMessage(results)} {results.Failed.Length} " +
         $"{(results.Failed.Length == 1 ? "package" : "packages")} failed.";
 }

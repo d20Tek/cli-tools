@@ -74,7 +74,8 @@ public class DownloadsHelperTests
         var results = await new FakeNuGetSearchClient(42).RetrieveDownloadSnapshots(_packages);
 
         // act
-        var code = await Task.FromResult(results).RenderDownloadResultsAsync(console, s => $"Done for {s.Length}.");
+        var code = await Task.FromResult(results)
+            .RenderDownloadResultsAsync(console, s => $"Done for {s.Succeeded.Length}.");
 
         // assert
         Assert.AreEqual(Globals.S_OK, code);
@@ -93,7 +94,8 @@ public class DownloadsHelperTests
         var results = await client.RetrieveDownloadSnapshots(_packages);
 
         // act
-        var code = await Task.FromResult(results).RenderDownloadResultsAsync(console, s => $"Done for {s.Length}.");
+        var code = await Task.FromResult(results)
+            .RenderDownloadResultsAsync(console, s => $"Done for {s.Succeeded.Length}.");
 
         // assert
         Assert.AreEqual(Globals.S_PARTIAL, code);
@@ -113,7 +115,7 @@ public class DownloadsHelperTests
         // act
         var code = await Task.FromResult(results).RenderDownloadResultsAsync(
             console,
-            [ExcludeFromCodeCoverage] (s) => $"Done for {s.Length}.");
+            [ExcludeFromCodeCoverage] (s) => $"Done for {s.Succeeded.Length}.");
 
         // assert
         Assert.AreEqual(Globals.E_FAIL, code);
@@ -132,7 +134,7 @@ public class DownloadsHelperTests
         // act
         var code = await Task.FromResult(result).RenderDownloadResultsAsync(
             console,
-            [ExcludeFromCodeCoverage] (s) => $"Done for {s.Length}.");
+            [ExcludeFromCodeCoverage] (s) => $"Done for {s.Succeeded.Length}.");
 
         // assert
         Assert.AreEqual(Globals.E_FAIL, code);

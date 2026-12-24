@@ -1,6 +1,6 @@
 # NuPort (`nu-port`) - Completion Plan
 
-> Status: In progress - slices 1, 2a, and 2b done
+> Status: In progress - slices 1, 2a, 2b, and 3 done
 > Date: 2026-12-23
 > Project: `src/D20Tek.NuGet.Portfolio`
 > Builds on: `src/D20Tek.NuGet.Portfolio/remaining-tasks.md` (mapped to this plan in section 7)
@@ -18,9 +18,10 @@ NuPort is done when:
 - Week, month, and year views show gains, not only cumulative counts.
 - The data can be exported.
 
-**Estimate:** nine slices (slice 2 was split into 2a and 2b), about two days of work at the recent
-MythWeaver pace of roughly five slices a day. Slices 1 to 3 come first, because the NuGet search API
-returns only current totals. A day without a snapshot can't be filled in later.
+**Estimate:** ten slices (slice 2 was split into 2a and 2b, and slice 9 adds the schedule commands), about
+two days of work at the recent MythWeaver pace of roughly five slices a day. Slices 1 to 3 come first,
+because the NuGet search API returns only current totals. A day without a snapshot can't be filled in later.
+Slice 9 only needs slice 3, so it can move earlier if days are being missed.
 
 ## 2. Current state
 
@@ -188,6 +189,7 @@ The previous gain is 95, so the change is +41%.
 | `dashboard` (alias `dash`) | Portfolio overview | 6 |
 | `package show --id <id>` | One package in detail | 7 |
 | `snapshot export --format csv\|json --output <file>` | Export history | 8 |
+| `schedule install [--time HH:mm]`, `schedule status`, `schedule remove` | Set up, check, or remove the daily snapshot | 9 |
 
 Existing commands and aliases stay the same, except for these changes in slice 2a:
 
@@ -301,11 +303,14 @@ collection keeps the package and its history.
 
 ### Slice 3 - Automatic daily collection
 
-- [ ] `snapshot add --all`, with `--quiet` and the exit codes in section 3.3
-- [ ] Save version downloads (decision D1)
-- [ ] Publish a local build, and register the scheduled task (section 5)
+- [x] `snapshot add --all`, with `--quiet` and the exit codes in section 3.3
+- [x] Save version downloads (decision D1), writing a row only when a version's count changes
+- [x] Record every `snapshot add` run in a `SnapshotRuns` table (start time, scope, saved, failed, versions
+      changed, errors), so unattended runs can be checked later and slice 9's `schedule status` can show
+      the last result
 
-**Done when:** the task has saved snapshots on two days in a row with nobody running it.
+**Done when:** `snapshot add --all --quiet` saves every tracked package with no prompts, prints nothing on
+success, and returns the exit codes in section 3.3. Until slice 9, run it by hand once a day.
 
 ### Slice 4 - Delta calculations
 
@@ -347,23 +352,44 @@ collection keeps the package and its history.
 
 **Done when:** exported files open correctly, and the tool installs with `dotnet tool install`.
 
-## 5. Daily schedule on Windows
+### Slice 9 - Schedule commands
 
-Until NuPort is packaged, publish it to a fixed folder. From the repo root:
+- [ ] `schedule install [--time HH:mm]`, `schedule status`, and `schedule remove` (section 5)
+- [ ] Windows: a Task Scheduler task, registered with `schtasks.exe`
+- [ ] Linux: a `systemd` user timer and service
+- [ ] macOS: no automatic install; `schedule install` prints the `crontab` line to add by hand
+- [ ] Platform-specific code behind one interface, so the commands are tested with a fake scheduler
+- [ ] README section for each platform
 
-```powershell
-$bin = "$env:LOCALAPPDATA\d20Tek\nu-port\bin"
-dotnet publish src\D20Tek.NuGet.Portfolio -c Release -o $bin
+**Done when:** on Windows, `schedule install` creates a task that has saved snapshots on two days in a row
+with nobody running nu-port, `schedule status` reports its last and next run, and `schedule remove` deletes
+it. The Linux unit files are checked on a Linux machine or in WSL.
 
-$action   = New-ScheduledTaskAction -Execute "$bin\nu-port.exe" -Argument "snapshot add --all --quiet"
-$trigger  = New-ScheduledTaskTrigger -Daily -At "12:10"
-$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries `
-                                         -DontStopIfGoingOnBatteries -RunOnlyIfNetworkAvailable
-Register-ScheduledTask -TaskName "nu-port daily snapshot" -Action $action -Trigger $trigger -Settings $settings
+## 5. Daily schedule
+
+Users set up the daily snapshot with nu-port itself, so nobody needs a script (slice 9):
+
+```
+nu-port schedule install [--time 12:10]   # registers a daily "snapshot add --all --quiet"
+nu-port schedule status                   # whether it is installed, plus the last and next run
+nu-port schedule remove                   # unregisters it
 ```
 
-`-StartWhenAvailable` matters on a laptop: a run missed while it was asleep starts when it wakes. If the
-laptop stays off all day, that day has no snapshot, and the delta rules handle the gap.
+- **Opt-in and visible.** Only `install` changes the machine. It prints exactly what it registered, and
+  `remove` undoes it.
+- **The scheduled command** is the path of the running `nu-port` (`Environment.ProcessPath`), so it works for
+  an installed dotnet tool (`~/.dotnet/tools/nu-port`). `install` warns when run from a build folder, such as
+  under `dotnet run`, because that path changes.
+- **The default time** is 12:10 local time. The run uses the user's own account and default database.
+
+| Platform | Mechanism | Notes |
+|---|---|---|
+| Windows | Task Scheduler task "nu-port daily snapshot" | Runs a missed start when the machine wakes, runs on battery, and needs a network |
+| Linux | `systemd` user timer and service in `~/.config/systemd/user` | `Persistent=true` runs a missed start after boot |
+| macOS | Printed `crontab` line only | cron skips runs while the Mac is asleep |
+
+If the machine stays off all day, that day has no snapshot, and the delta rules handle the gap. Until slice
+9, run `nu-port snapshot add --all` by hand once a day.
 
 ## 6. Decisions
 

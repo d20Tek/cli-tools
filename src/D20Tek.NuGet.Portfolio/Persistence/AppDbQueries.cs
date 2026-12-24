@@ -15,13 +15,18 @@ internal static class AppDbQueries
     public static TrackedPackageEntity[] GetAllTrackedPackages(this AppDbContext context) =>
         [.. context.TrackedPackages.AsNoTracking().Include(x => x.Collections).ThenInclude(x => x.Collection)];
 
+    public static TrackedPackageEntity[] GetAllTrackedPackagesAsTracking(this AppDbContext context) =>
+        [.. context.TrackedPackages];
+
     public static TrackedPackageEntity[] GetTrackPackagesByCollectionId(this AppDbContext context, int collectionId) =>
         [.. context.TrackedPackages.AsNoTracking().Where(x => x.Collections.Any(c => c.CollectionId == collectionId))];
 
     public static TrackedPackageEntity[] GetTrackPackagesByCollectionIdAsTracking(this AppDbContext context, int collectionId) =>
         [.. context.TrackedPackages.Where(x => x.Collections.Any(c => c.CollectionId == collectionId))];
 
-    public static Optional<TrackedPackageEntity> GetTrackedPackageByPackageId(this AppDbContext context, string packageId) =>
+    public static Optional<TrackedPackageEntity> GetTrackedPackageByPackageId(
+        this AppDbContext context,
+        string packageId) =>
         context.TrackedPackages.Include(x => x.Collections)
                                .FirstOrDefault(x => x.PackageId == packageId)
                                .ToOptional();

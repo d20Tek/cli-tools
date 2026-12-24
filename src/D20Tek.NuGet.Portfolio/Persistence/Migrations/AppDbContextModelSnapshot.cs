@@ -75,6 +75,70 @@ namespace D20Tek.NuGet.Portfolio.Persistence.Migrations
                     b.ToTable("PackageSnapshots");
                 });
 
+            modelBuilder.Entity("D20Tek.NuGet.Portfolio.Domain.PackageVersionSnapshotEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("Downloads")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("SnapshotDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TrackedPackageId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TrackedPackageId", "Version", "SnapshotDate")
+                        .IsUnique()
+                        .HasDatabaseName("IX_PackageVersionSnapshot_TrackedPackageId_Version_SnapshotDate");
+
+                    b.ToTable("PackageVersionSnapshots", (string)null);
+                });
+
+            modelBuilder.Entity("D20Tek.NuGet.Portfolio.Domain.SnapshotRunEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Errors")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Failed")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Saved")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("VersionsChanged")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StartedAt")
+                        .HasDatabaseName("IX_SnapshotRun_StartedAt");
+
+                    b.ToTable("SnapshotRuns", (string)null);
+                });
+
             modelBuilder.Entity("D20Tek.NuGet.Portfolio.Domain.TrackedPackageEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -126,6 +190,17 @@ namespace D20Tek.NuGet.Portfolio.Persistence.Migrations
                 {
                     b.HasOne("D20Tek.NuGet.Portfolio.Domain.TrackedPackageEntity", "TrackedPackage")
                         .WithMany("Snapshots")
+                        .HasForeignKey("TrackedPackageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("TrackedPackage");
+                });
+
+            modelBuilder.Entity("D20Tek.NuGet.Portfolio.Domain.PackageVersionSnapshotEntity", b =>
+                {
+                    b.HasOne("D20Tek.NuGet.Portfolio.Domain.TrackedPackageEntity", "TrackedPackage")
+                        .WithMany()
                         .HasForeignKey("TrackedPackageId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

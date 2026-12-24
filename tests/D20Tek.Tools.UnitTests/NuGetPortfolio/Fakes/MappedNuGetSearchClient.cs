@@ -4,10 +4,12 @@ namespace D20Tek.Tools.UnitTests.NuGetPortfolio.Fakes;
 
 internal class MappedNuGetSearchClient(
     Dictionary<string, long> downloads,
-    Dictionary<string, string[]>? ownerPackages = null) : INuGetSearchClient
+    Dictionary<string, string[]>? ownerPackages = null,
+    Dictionary<string, VersionDownloads[]>? versions = null) : INuGetSearchClient
 {
     private readonly Dictionary<string, long> _downloads = downloads;
     private readonly Dictionary<string, string[]> _ownerPackages = ownerPackages ?? [];
+    private readonly Dictionary<string, VersionDownloads[]> _versions = versions ?? [];
 
     public List<string> PackageRequests { get; } = [];
 
@@ -17,7 +19,7 @@ internal class MappedNuGetSearchClient(
     {
         PackageRequests.Add(packageId);
         return Task.FromResult(_downloads.TryGetValue(packageId, out var count)
-            ? Result<NuGetPackageDownloads>.Success(new(packageId, [], count, []))
+            ? Result<NuGetPackageDownloads>.Success(new(packageId, [], count, VersionsOf(packageId)))
             : Result<NuGetPackageDownloads>.Failure(
                 Error.NotFound("Package.NotFound", $"Package with id={packageId} not found.")));
     }
@@ -27,6 +29,9 @@ internal class MappedNuGetSearchClient(
         OwnerRequests.Add(owner);
         var (name, ids) = _ownerPackages.FirstOrDefault(o => o.Key.Equals(owner, StringComparison.OrdinalIgnoreCase));
         return Task.FromResult(Result<NuGetPackageDownloads[]>.Success(
-            [.. (ids ?? []).Select(id => new NuGetPackageDownloads(id, [name], _downloads[id], []))]));
+            [.. (ids ?? []).Select(id => new NuGetPackageDownloads(id, [name], _downloads[id], VersionsOf(id)))]));
     }
+
+    private VersionDownloads[] VersionsOf(string packageId) =>
+        _versions.TryGetValue(packageId, out var found) ? found : [];
 }

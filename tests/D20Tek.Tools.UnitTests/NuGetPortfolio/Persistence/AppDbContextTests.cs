@@ -11,6 +11,7 @@ public class AppDbContextTests
 {
     private const string MigrationBeforeUniqueSnapshots = "20250711235815_AddPackageSnapshotDateIndex";
     private const string MigrationBeforePlaylists = "20261223225906_SnapshotPerPackagePerDay";
+    private const string MigrationBeforeVersionSnapshots = "20261224003101_AddTrackedPackageOwner";
 
     [TestMethod]
     public void ApplyMigrations_WithTempDatabaseFile_ShouldRunMigrations()
@@ -161,6 +162,37 @@ public class AppDbContextTests
         dbContext.TrackedPackages.Add(TestPackage.Create("TEST.PACKAGE.1"));
 
         // assert
+        Assert.ThrowsExactly<DbUpdateException>([ExcludeFromCodeCoverage] () => dbContext.SaveChanges());
+    }
+
+    [TestMethod]
+    public void ApplyMigrations_FromOwnerMigration_ShouldAddVersionAndRunTables()
+    {
+        // arrange
+        using var file = new TempDatabaseFile();
+        using var dbContext = new AppContextFactory(file.ConnectionString).CreateDbContext([]);
+        dbContext.GetService<IMigrator>().Migrate(MigrationBeforeVersionSnapshots);
+        dbContext.Database.ExecuteSqlRaw(
+            """
+            INSERT INTO Collections (Id, Name) VALUES (1, 'Default');
+            INSERT INTO TrackedPackages (Id, PackageId, Owner, DateAdded)
+                VALUES (1, 'Test.Package.1', 'DarthPedro', '2026-12-01');
+            INSERT INTO PackageSnapshots (Id, SnapshotDate, Downloads, TrackedPackageId)
+                VALUES (1, '2026-12-21', 10, 1);
+            """);
+
+        // act
+        dbContext.ApplyMigrations();
+
+        // assert
+        var pkg = dbContext.TrackedPackages.Single();
+        Assert.AreEqual(1, dbContext.PackageSnapshots.Count());
+        dbContext.SnapshotRuns.Add(SnapshotRunEntity.Create(DateTime.Now, "all", 1, 0, 1, []));
+        dbContext.PackageVersionSnapshots.Add(
+            PackageVersionSnapshotEntity.Create(pkg, "1.0.0", new DateOnly(2026, 12, 22), 4));
+        dbContext.SaveChanges();
+        dbContext.PackageVersionSnapshots.Add(
+            PackageVersionSnapshotEntity.Create(pkg, "1.0.0", new DateOnly(2026, 12, 22), 5));
         Assert.ThrowsExactly<DbUpdateException>([ExcludeFromCodeCoverage] () => dbContext.SaveChanges());
     }
 }

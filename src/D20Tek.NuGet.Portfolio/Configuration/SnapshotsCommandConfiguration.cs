@@ -11,8 +11,9 @@ internal sealed class SnapshotsCommandConfiguration : ICommandConfiguration
             bc.AddCommand<AddSnapshotCommand>("add")
               .WithAlias("a")
               .WithAlias("+")
-              .WithDescription("Saves the download snapshot today for the specified collection id.")
-              .WithExample(["snapshot", "add", "--collection-id", "1"]);
+              .WithDescription("Saves today's download snapshot for a collection, or for every package with --all.")
+              .WithExample(["snapshot", "add", "--collection-id", "1"])
+              .WithExample(["snapshot", "add", "--all", "--quiet"]);
 
             bc.AddCommand<DeleteSnapshotsCommand>("delete")
               .WithAlias("del")

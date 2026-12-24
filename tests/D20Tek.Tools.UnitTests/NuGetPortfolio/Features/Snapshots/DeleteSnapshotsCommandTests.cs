@@ -123,4 +123,31 @@ public class DeleteSnapshotsCommandTests
         Assert.Contains("Snapshots belong to their", result.Output);
         Assert.AreEqual(0, db.PackageSnapshots.Count());
     }
+
+    [TestMethod]
+    public async Task ExecuteAsync_WithVersionSnapshots_ShouldRemoveThatDaysVersionRows()
+    {
+        // arrange
+        var pkg = TestPackage.Create("Test.Package.1", 1);
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var db = InMemoryDbContext.InitializeDatabase(
+            [CollectionEntity.Create("Test-Collection-1").GetValue()],
+            [pkg],
+            [PackageSnapshotEntity.Create(10, pkg)]);
+        db.PackageVersionSnapshots.AddRange(
+            PackageVersionSnapshotEntity.Create(pkg, "1.0.0", today, 4),
+            PackageVersionSnapshotEntity.Create(pkg, "1.1.0", today, 6),
+            PackageVersionSnapshotEntity.Create(pkg, "1.0.0", today.AddDays(-1), 3));
+        db.SaveChanges();
+        var context = CommandAppContextFactory.CreateWithMemoryDb(db);
+
+        // act
+        var result = await context.RunAsync(["snapshot", "delete", "-c", "1", "-d", today.ToShortDateString()]);
+
+        // assert
+        Assert.AreEqual(Globals.S_OK, result.ExitCode);
+        Assert.Contains("1 snapshots deleted", result.Output);
+        Assert.AreEqual(0, db.PackageSnapshots.Count());
+        Assert.AreEqual(today.AddDays(-1), db.PackageVersionSnapshots.Single().SnapshotDate);
+    }
 }

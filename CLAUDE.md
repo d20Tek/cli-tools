@@ -63,6 +63,11 @@ collection removes only links. In tests, build packages with `TestPackage.Create
 existing data, check `Up` runs data steps before EF's column drops, and test it from the previous migration
 (see `AppDbContextTests`).
 
+Snapshots: `snapshot add --all --quiet` is the unattended daily run (exit 0 / 1 partial / -1). Each run saves
+package totals, writes a `PackageVersionSnapshots` row only when a version's count changed since its last row,
+and appends a `SnapshotRuns` record (`AddSnapshotCommand`, `AppDbSnapshotOperations.SaveDownloadResults`).
+Package totals come from `totalDownloads`, never from summing versions, because unlisted versions are left out.
+
 Add migrations with the repo-local tool (`dotnet tool restore` first):
 
 ```bash

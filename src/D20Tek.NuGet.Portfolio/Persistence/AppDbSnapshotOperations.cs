@@ -1,4 +1,6 @@
-﻿using D20Tek.NuGet.Portfolio.Domain;
+﻿using D20Tek.NuGet.Portfolio.Abstractions;
+using D20Tek.NuGet.Portfolio.Domain;
+using D20Tek.NuGet.Portfolio.Features.Helpers;
 using Microsoft.EntityFrameworkCore;
 using System.Diagnostics.CodeAnalysis;
 
@@ -6,20 +8,67 @@ namespace D20Tek.NuGet.Portfolio.Persistence;
 
 internal static class AppDbSnapshotOperations
 {
-    public static async Task<Result<PackageSnapshotEntity[]>> UpsertSnapshots(
+    public static async Task<Result<DownloadResults>> SaveDownloadResults(
         this AppDbContext context,
-        PackageSnapshotEntity[] snapshots) =>
+        DownloadResults results) =>
         await TryAsync.RunAsync(async () =>
         {
-            snapshots.ForEach(snapshot =>
+            var versionsChanged = results.Succeeded.Sum(snapshot =>
+            {
                 context.GetSnapshot(snapshot.TrackedPackageId, snapshot.SnapshotDate)
                        .Match(
                             s => s.ChangeDownloads(snapshot.Downloads),
-                            () => context.PackageSnapshots.Add(snapshot).Entity));
+                            () => context.PackageSnapshots.Add(snapshot).Entity);
+                return context.StageVersionSnapshots(snapshot, results.Versions[snapshot.TrackedPackage]);
+            });
 
             await context.SaveChangesAsync();
-            return Result<PackageSnapshotEntity[]>.Success(snapshots);
+            return Result<DownloadResults>.Success(results with { VersionsChanged = versionsChanged });
         });
+
+    // a version row is written only when its count differs from that version's latest row before today.
+    private static int StageVersionSnapshots(
+        this AppDbContext context,
+        PackageSnapshotEntity snapshot,
+        VersionDownloads[] versions)
+    {
+        var date = snapshot.SnapshotDate;
+        var rows = context.PackageVersionSnapshots
+                          .Where(v => v.TrackedPackageId == snapshot.TrackedPackageId && v.SnapshotDate <= date)
+                          .ToArray();
+        var today = rows.Where(r => r.SnapshotDate == date)
+                        .ToDictionary(r => r.Version, StringComparer.OrdinalIgnoreCase);
+        var previous = rows.Where(r => r.SnapshotDate < date)
+                           .GroupBy(r => r.Version, StringComparer.OrdinalIgnoreCase)
+                           .ToDictionary(
+                               g => g.Key,
+                               g => g.MaxBy(r => r.SnapshotDate)!.Downloads,
+                               StringComparer.OrdinalIgnoreCase);
+
+        var changed = 0;
+        foreach (var version in versions)
+        {
+            if (today.TryGetValue(version.Version, out var row))
+            {
+                if (row.Downloads == version.Downloads) continue;
+                row.ChangeDownloads(version.Downloads);
+            }
+            else
+            {
+                if (previous.TryGetValue(version.Version, out var last) && last == version.Downloads) continue;
+                var created = PackageVersionSnapshotEntity.Create(
+                    snapshot.TrackedPackage,
+                    version.Version,
+                    date,
+                    version.Downloads);
+                today[version.Version] = context.PackageVersionSnapshots.Add(created).Entity;
+            }
+
+            changed++;
+        }
+
+        return changed;
+    }
 
     private static Optional<PackageSnapshotEntity> GetSnapshot(
         this AppDbContext context,
@@ -32,17 +81,21 @@ internal static class AppDbSnapshotOperations
         this AppDbContext context,
         int collectionId,
         DateOnly snapshotDate) =>
-        await TryAsync.RunAsync(() =>
-            context.GetTrackPackagesByCollectionId(collectionId)
-                   .SelectMany(x => context.PackageSnapshots
-                                           .Where(y => y.TrackedPackageId == x.Id && y.SnapshotDate == snapshotDate))
-                                           .ToIdentity()
-                   .Iter(snapshots => snapshots.ForEach(s => context.PackageSnapshots.Remove(s)))
-                   .Pipe(async _ =>
-                   {
-                       var changes = await context.SaveChangesAsync();
-                       return Result<int>.Success(changes);
-                   }));
+        await TryAsync.RunAsync(async () =>
+        {
+            var packageIds = context.GetTrackPackagesByCollectionId(collectionId).Select(p => p.Id).ToArray();
+            var snapshots = context.PackageSnapshots
+                                   .Where(s => packageIds.Contains(s.TrackedPackageId) &&
+                                               s.SnapshotDate == snapshotDate)
+                                   .ToArray();
+            context.PackageSnapshots.RemoveRange(snapshots);
+            context.PackageVersionSnapshots.RemoveRange(
+                context.PackageVersionSnapshots.Where(v => packageIds.Contains(v.TrackedPackageId) &&
+                                                           v.SnapshotDate == snapshotDate));
+
+            await context.SaveChangesAsync();
+            return Result<int>.Success(snapshots.Length);
+        });
 
     public static Result<PackageSnapshotEntity[]> GetSnapshotsForCollection(
         this AppDbContext context,
