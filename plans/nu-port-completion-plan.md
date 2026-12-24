@@ -1,6 +1,6 @@
 # NuPort (`nu-port`) - Completion Plan
 
-> Status: In progress - slices 1, 2a, 2b, and 3 done
+> Status: In progress - slices 1, 2a, 2b, 3, and 4 done
 > Date: 2026-12-23
 > Project: `src/D20Tek.NuGet.Portfolio`
 > Builds on: `src/D20Tek.NuGet.Portfolio/remaining-tasks.md` (mapped to this plan in section 7)
@@ -168,11 +168,16 @@ All calculations go in one pure class, `DownloadTrendCalculator`, with no consol
 | Inexact baseline | If the baseline is older than exactly N days, show the gain with `~` |
 | No baseline | Show `-`, never `0` |
 | Change against the previous period | `(gain - previous gain) / previous gain`. Show `-` when the previous gain is missing, zero, or negative |
+| Previous gain | The baseline minus the newest snapshot on or before two periods before Latest. Missing when that snapshot is not older than the baseline |
 | Decreases | Show negative gains as they are. Don't clamp them to zero |
 | Portfolio total | The sum of each package's Latest. Never a sum across dates (P5) |
 | Portfolio gain | The sum over packages that have a baseline, noting how many were left out |
+| Gain series | One gain per cell (oldest first) for sparklines. A cell with no snapshot inside it, or no snapshot before it, is missing |
 
 A 7-day gain needs 8 daily snapshots, which is the range `DateRange.ForWeekEnding` already returns.
+
+Periods step back from Latest by a count (`AddMonths(-2)`, not `AddMonths(-1)` twice), so month ends do not
+drift: on Mar 31, the month baselines are Feb 28 and Jan 31. Per-version gains are decided in slice 7.
 
 **Example:** with 1,000 on Dec 10, 1,095 on Dec 17, and 1,229 on Dec 24, the 7-day gain on Dec 24 is 134.
 The previous gain is 95, so the change is +41%.
@@ -314,9 +319,9 @@ success, and returns the exit codes in section 3.3. Until slice 9, run it by han
 
 ### Slice 4 - Delta calculations
 
-- [ ] `DownloadTrendCalculator`, following section 3.4
-- [ ] Let tests create snapshots for any date (`PackageSnapshotEntity.Create` always uses today)
-- [ ] Tests for missed days, a first day, a decrease, a zero previous gain, and month and year boundaries
+- [x] `DownloadTrendCalculator`, following section 3.4 (`Domain/Trends`), with `GainSeries` for sparklines
+- [x] Let tests create snapshots for any date (done in slice 1: `PackageSnapshotEntity.Create` takes a date)
+- [x] Tests for missed days, a first day, a decrease, a zero previous gain, and month and year boundaries
 
 **Done when:** every rule in section 3.4 has a test.
 
