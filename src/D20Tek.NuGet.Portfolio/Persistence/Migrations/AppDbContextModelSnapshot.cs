@@ -33,6 +33,21 @@ namespace D20Tek.NuGet.Portfolio.Persistence.Migrations
                     b.ToTable("Collections");
                 });
 
+            modelBuilder.Entity("D20Tek.NuGet.Portfolio.Domain.CollectionPackageEntity", b =>
+                {
+                    b.Property<int>("CollectionId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TrackedPackageId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("CollectionId", "TrackedPackageId");
+
+                    b.HasIndex("TrackedPackageId");
+
+                    b.ToTable("CollectionPackages", (string)null);
+                });
+
             modelBuilder.Entity("D20Tek.NuGet.Portfolio.Domain.PackageSnapshotEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -66,22 +81,41 @@ namespace D20Tek.NuGet.Portfolio.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("CollectionId")
-                        .HasColumnType("INTEGER");
-
                     b.Property<DateOnly>("DateAdded")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("PackageId")
                         .IsRequired()
                         .HasMaxLength(256)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CollectionId");
+                    b.HasIndex("PackageId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_TrackedPackage_PackageId");
 
                     b.ToTable("TrackedPackages");
+                });
+
+            modelBuilder.Entity("D20Tek.NuGet.Portfolio.Domain.CollectionPackageEntity", b =>
+                {
+                    b.HasOne("D20Tek.NuGet.Portfolio.Domain.CollectionEntity", "Collection")
+                        .WithMany("Packages")
+                        .HasForeignKey("CollectionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("D20Tek.NuGet.Portfolio.Domain.TrackedPackageEntity", "TrackedPackage")
+                        .WithMany("Collections")
+                        .HasForeignKey("TrackedPackageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Collection");
+
+                    b.Navigation("TrackedPackage");
                 });
 
             modelBuilder.Entity("D20Tek.NuGet.Portfolio.Domain.PackageSnapshotEntity", b =>
@@ -95,24 +129,15 @@ namespace D20Tek.NuGet.Portfolio.Persistence.Migrations
                     b.Navigation("TrackedPackage");
                 });
 
-            modelBuilder.Entity("D20Tek.NuGet.Portfolio.Domain.TrackedPackageEntity", b =>
-                {
-                    b.HasOne("D20Tek.NuGet.Portfolio.Domain.CollectionEntity", "Collection")
-                        .WithMany("TrackedPackages")
-                        .HasForeignKey("CollectionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Collection");
-                });
-
             modelBuilder.Entity("D20Tek.NuGet.Portfolio.Domain.CollectionEntity", b =>
                 {
-                    b.Navigation("TrackedPackages");
+                    b.Navigation("Packages");
                 });
 
             modelBuilder.Entity("D20Tek.NuGet.Portfolio.Domain.TrackedPackageEntity", b =>
                 {
+                    b.Navigation("Collections");
+
                     b.Navigation("Snapshots");
                 });
 #pragma warning restore 612, 618

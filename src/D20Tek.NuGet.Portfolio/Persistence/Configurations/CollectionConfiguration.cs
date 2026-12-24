@@ -16,10 +16,5 @@ internal class CollectionConfiguration : IEntityTypeConfiguration<CollectionEnti
         builder.Property(c => c.Name)
                .IsRequired()
                .HasMaxLength(64);
-
-        builder.HasMany(c => c.TrackedPackages)
-               .WithOne(tp => tp.Collection)
-               .HasForeignKey(tp => tp.CollectionId)
-               .OnDelete(DeleteBehavior.Cascade);
     }
 }

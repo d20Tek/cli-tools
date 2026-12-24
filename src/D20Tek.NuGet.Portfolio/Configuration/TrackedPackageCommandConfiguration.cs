@@ -16,14 +16,14 @@ internal sealed class TrackedPackageCommandConfiguration : ICommandConfiguration
             bc.AddCommand<AddTrackedPackageCommand>("add")
               .WithAlias("a")
               .WithAlias("+")
-              .WithDescription("Adds a new package that we are tracking.")
+              .WithDescription("Adds a new package that we are tracking, optionally adding it to a collection.")
               .WithExample(["package", "add", "--package-id", "Test.Package.Id", "--collection-id", "1"]);
 
             bc.AddCommand<EditTrackedPackageCommand>("edit")
               .WithAlias("ed")
               .WithAlias("e")
               .WithDescription("Edits an existing tracked package.")
-              .WithExample(["package", "edit", "--id", "123", "--package-id", "Test.Package.Id", "--collection-id", "1"]);
+              .WithExample(["package", "edit", "--id", "123", "--package-id", "Test.Package.Id"]);
 
             bc.AddCommand<DeleteTrackedPackageCommand>("delete")
               .WithAlias("del")

@@ -10,9 +10,9 @@ public class DownloadsHelperTests
 {
     private static readonly TrackedPackageEntity[] _packages =
     [
-        TrackedPackageEntity.Create("Test.Package.1", 1).GetValue(),
-        TrackedPackageEntity.Create("Test.Package.2", 1).GetValue(),
-        TrackedPackageEntity.Create("Test.Package.3", 1).GetValue(),
+        TestPackage.Create("Test.Package.1", 1),
+        TestPackage.Create("Test.Package.2", 1),
+        TestPackage.Create("Test.Package.3", 1),
     ];
 
     [TestMethod]

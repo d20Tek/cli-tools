@@ -18,9 +18,9 @@ public class AddSnapshotCommandTests
                 CollectionEntity.Create("Test-Collection-2").GetValue(),
             ],
             [
-                TrackedPackageEntity.Create("Test.Package.1", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.2", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.3", 2).GetValue(),
+                TestPackage.Create("Test.Package.1", 1),
+                TestPackage.Create("Test.Package.2", 1),
+                TestPackage.Create("Test.Package.3", 2),
             ]);
         var context = CommandAppContextFactory.CreateWithMemoryDb(db);
 
@@ -71,15 +71,15 @@ public class AddSnapshotCommandTests
     public async Task ExecuteAsync_WithExistingSnapshot_ShouldSaveSnapshot()
     {
         // arrange
-        var pkg = TrackedPackageEntity.Create("Test.Package.3", 2).GetValue();
+        var pkg = TestPackage.Create("Test.Package.3", 2);
         var db = InMemoryDbContext.InitializeDatabase(
             [
                 CollectionEntity.Create("Test-Collection-1").GetValue(),
                 CollectionEntity.Create("Test-Collection-2").GetValue(),
             ],
             [
-                TrackedPackageEntity.Create("Test.Package.1", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.2", 1).GetValue(),
+                TestPackage.Create("Test.Package.1", 1),
+                TestPackage.Create("Test.Package.2", 1),
                 pkg,
             ],
             [
@@ -112,9 +112,9 @@ public class AddSnapshotCommandTests
                 CollectionEntity.Create("Test-Collection-1").GetValue(),
             ],
             [
-                TrackedPackageEntity.Create("Test.Package.1", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.2", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.3", 1).GetValue(),
+                TestPackage.Create("Test.Package.1", 1),
+                TestPackage.Create("Test.Package.2", 1),
+                TestPackage.Create("Test.Package.3", 1),
             ]);
         var context = CommandAppContextFactory.CreateWithMemoryDb(db);
 
@@ -140,9 +140,9 @@ public class AddSnapshotCommandTests
                 CollectionEntity.Create("Test-Collection-1").GetValue(),
             ],
             [
-                TrackedPackageEntity.Create("Test.Package.1", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.2", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.3", 1).GetValue(),
+                TestPackage.Create("Test.Package.1", 1),
+                TestPackage.Create("Test.Package.2", 1),
+                TestPackage.Create("Test.Package.3", 1),
             ]);
         var context = CommandAppContextFactory.CreateWithMemoryDb(db);
 
@@ -168,8 +168,8 @@ public class AddSnapshotCommandTests
                 CollectionEntity.Create("Test-Collection-1").GetValue(),
             ],
             [
-                TrackedPackageEntity.Create("Test.Package.1", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.2", 1).GetValue(),
+                TestPackage.Create("Test.Package.1", 1),
+                TestPackage.Create("Test.Package.2", 1),
             ]);
         var firstRun = CommandAppContextFactory.CreateWithMemoryDb(db);
         firstRun.Registrar.RegisterInstance(
@@ -196,8 +196,8 @@ public class AddSnapshotCommandTests
     public async Task ExecuteAsync_ForSecondCollectionOnSameDay_ShouldNotChangeFirstCollection()
     {
         // arrange
-        var pkg1 = TrackedPackageEntity.Create("Test.Package.1", 1).GetValue();
-        var pkg2 = TrackedPackageEntity.Create("Test.Package.2", 1).GetValue();
+        var pkg1 = TestPackage.Create("Test.Package.1", 1);
+        var pkg2 = TestPackage.Create("Test.Package.2", 1);
         var db = InMemoryDbContext.InitializeDatabase(
             [
                 CollectionEntity.Create("Test-Collection-1").GetValue(),
@@ -206,7 +206,7 @@ public class AddSnapshotCommandTests
             [
                 pkg1,
                 pkg2,
-                TrackedPackageEntity.Create("Test.Package.3", 2).GetValue(),
+                TestPackage.Create("Test.Package.3", 2),
             ],
             [
                 PackageSnapshotEntity.Create(10, pkg1),
@@ -235,7 +235,7 @@ public class AddSnapshotCommandTests
                 CollectionEntity.Create("Test-Collection-1").GetValue(),
             ],
             [
-                TrackedPackageEntity.Create("Test.Package.1", 1).GetValue(),
+                TestPackage.Create("Test.Package.1", 1),
             ]);
         var context = CommandAppContextFactory.CreateWithMemoryDb(db);
         context.Registrar.RegisterInstance(typeof(INuGetSearchClient), new FakeNuGetSearchClient(0));
@@ -257,9 +257,9 @@ public class AddSnapshotCommandTests
                 CollectionEntity.Create("Test-Collection-1").GetValue(),
             ],
             [
-                TrackedPackageEntity.Create("Test.Package.1", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.2", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.3", 1).GetValue(),
+                TestPackage.Create("Test.Package.1", 1),
+                TestPackage.Create("Test.Package.2", 1),
+                TestPackage.Create("Test.Package.3", 1),
             ]);
         var context = CommandAppContextFactory.CreateWithMemoryDb(db);
         context.Registrar.RegisterInstance(

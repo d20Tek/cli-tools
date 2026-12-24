@@ -1,6 +1,6 @@
 # NuPort (`nu-port`) - Completion Plan
 
-> Status: In progress - slice 1 done
+> Status: In progress - slices 1 and 2a done
 > Date: 2026-12-23
 > Project: `src/D20Tek.NuGet.Portfolio`
 > Builds on: `src/D20Tek.NuGet.Portfolio/remaining-tasks.md` (mapped to this plan in section 7)
@@ -18,9 +18,9 @@ NuPort is done when:
 - Week, month, and year views show gains, not only cumulative counts.
 - The data can be exported.
 
-**Estimate:** eight slices, about two days of work at the recent MythWeaver pace of roughly five
-slices a day. Slices 1 to 3 come first, because the NuGet search API returns only current totals. A day
-without a snapshot can't be filled in later.
+**Estimate:** nine slices (slice 2 was split into 2a and 2b), about two days of work at the recent
+MythWeaver pace of roughly five slices a day. Slices 1 to 3 come first, because the NuGet search API
+returns only current totals. A day without a snapshot can't be filled in later.
 
 ## 2. Current state
 
@@ -49,7 +49,7 @@ problem with a failing test.
 | P5 | Totals add up every row in the range | `DownloadsTableBuilder.WithTotals`, used by the week view | Cumulative counts are added once per day, so the total is several times too high |
 | P6 | Deleting a package that has snapshots probably fails | `PackageSnapshotConfiguration` sets `NoAction`, while `TrackedPackageConfiguration` sets `Cascade`; the latest migration has no cascade | Foreign key error for the package, and for a collection that contains it |
 | P7 | Console logging is on at `Information` | `AppServiceCollection` | EF Core and HTTP messages can mix with command output |
-| P8 | The scraper sums the package page's version table, which lists only the newest 20 versions | `NuGetScrapingClient` | Packages with more than 20 versions are undercounted. Found 2026-12-23: `d20tek-dicenotation` read 6,864 against 11,696 on nuget.org. Fixed in slice 2. No real snapshots are being saved until then |
+| P8 | The scraper sums the package page's version table, which lists only the newest 20 versions | `NuGetScrapingClient` | Packages with more than 20 versions are undercounted. Found 2026-12-23: `d20tek-dicenotation` read 6,864 against 11,696 on nuget.org. Fixed in slice 2b. No real snapshots are being saved until then |
 
 The current tests miss P1 because each one saves either on an empty date, or over a single existing
 snapshot that belongs to the same package.
@@ -107,12 +107,30 @@ public interface INuGetSearchClient
 - **Old databases aren't moved automatically.** The only populated one found is
   `bin/Debug/net9.0/nu-port.db`, with two packages for 2025-07-18. Copy it by hand if that day is worth keeping.
 
+**Collections are playlists.** Each NuGet package is tracked once, and its snapshots belong to the
+package, so there is one set of download numbers per package. A collection is a list that links to
+packages, and a package can be in any number of collections, or in none. For example, an author's list can
+hold all of their packages while a "BlazorComponents" list holds a few of the same ones, and both show the
+same numbers. A collection's total sums its members, and the portfolio total sums distinct tracked
+packages, so nothing is counted twice.
+
+```
+Collections        CollectionPackages            TrackedPackages              PackageSnapshots
+-----------        ------------------            ---------------              ----------------
+Id          ◄────  CollectionId                  Id                    ◄────  TrackedPackageId
+Name               TrackedPackageId  ─────────►  PackageId (unique,           SnapshotDate
+                                                   ignoring case)             Downloads
+                                                 Owner, DateAdded
+```
+
 Schema changes:
 
 | Change | Reason |
 |---|---|
 | Unique index on `PackageSnapshots (TrackedPackageId, SnapshotDate)` | The database enforces one row per package per day (P1) |
 | Cascade delete from tracked package to snapshots, set in one configuration | Deleting a package works (P6) |
+| New `CollectionPackages (CollectionId, TrackedPackageId)` replaces `TrackedPackages.CollectionId` | Collections are playlists. Deleting a collection removes only its links; deleting a package removes it from every collection |
+| Unique, case-insensitive index on `TrackedPackages.PackageId` | One set of numbers per package. The migration merges any duplicates first, keeping the oldest row and moving links and snapshots onto it |
 | `TrackedPackages.Owner` (nullable) | Groups packages into owner queries |
 | New `PackageVersionSnapshots (TrackedPackageId, Version, SnapshotDate, Downloads)` | Release adoption history (decision D1) |
 
@@ -159,14 +177,24 @@ The previous gain is 95, so the change is +41%.
 
 | Command | Purpose | Slice |
 |---|---|---|
-| `package import --owner <name> --collection-id <id>` | Track all of an owner's packages, skipping any already tracked | 2 |
+| `collection add-package --id <id> --package-id <nuget id>` | Add a tracked package to a collection, tracking it first if needed | 2a |
+| `collection remove-package --id <id> --package-id <nuget id>` | Remove a package from a collection. Its history is kept | 2a |
+| `package import --owner <name> [--collection-id <id>]` | Track all of an owner's packages, skipping any already tracked, and optionally add them to a collection | 2b |
 | `snapshot add --all [--quiet]` | Save today's counts for every package | 3 |
 | `snapshot week`, `month`, `year` | Gains and trends for a collection, or `--all` | 5 |
 | `dashboard` (alias `dash`) | Portfolio overview | 6 |
 | `package show --id <id>` | One package in detail | 7 |
 | `snapshot export --format csv\|json --output <file>` | Export history | 8 |
 
-Existing commands and aliases stay the same.
+Existing commands and aliases stay the same, except for these changes in slice 2a:
+
+- `package add`: `--collection-id` becomes optional. Adding a package that is already tracked only adds it
+  to the collection.
+- `package edit`: no longer moves a package between collections. It edits the package id (and the owner,
+  from slice 2b).
+- `package list`: shows every collection a package is in.
+- `collection delete`: removes only the list. Packages and their history are kept.
+- `snapshot delete`: snapshots are shared between collections, so it states how many packages are affected.
 
 ### 3.6 Visuals
 
@@ -241,16 +269,32 @@ Each slice ends with passing tests and something usable.
 
 **Done when:** running `snapshot add` twice, from two different folders, leaves one correct row per package.
 
-### Slice 2 - Fetch by owner and import
+### Slice 2a - Collections as playlists
+
+- [x] Replace `TrackedPackages.CollectionId` with a `CollectionPackages` link table, and make
+      `TrackedPackages.PackageId` unique without regard to case
+- [x] Migration: copy existing collection links, merge duplicate packages (links and snapshots), then drop
+      the old column. Test it against a database at the previous migration
+- [x] `package add` with an optional collection, rejecting or reusing an existing package id
+- [x] `collection add-package` and `collection remove-package`
+- [x] `package edit`, `package list`, `collection delete`, and `snapshot delete` changes from section 3.5
+- [x] Collection queries (current downloads, snapshots) go through the link table
+
+**Done when:** one package can be in two collections, both show the same numbers, and deleting either
+collection keeps the package and its history.
+
+### Slice 2b - Fetch by owner and import
 
 - [ ] New search client with owner and single-package lookups, using the service index. Fixes P8: add a
       test with a package that has more than 20 versions, and check `d20tek-dicenotation` against nuget.org
-- [ ] Add `Owner` to tracked packages, with a migration
-- [ ] `package import --owner`, matching existing package ids without regard to case
+- [ ] Add `Owner` to tracked packages, with a migration, and `--owner` on `package add` and `package edit`
+- [ ] Collect by owner: one query per owner, with a single lookup as a fallback
+- [ ] `package import --owner`, matching existing package ids without regard to case, filling in a missing
+      owner on packages already tracked, and optionally adding them to a collection
 - [ ] Remove the scraping client and `HtmlAgilityPack`
 
-**Done when:** `package import --owner DarthPedro --collection-id 1` tracks all 52 packages, and running it
-again adds none.
+**Done when:** `get-current` matches nuget.org for `d20tek-dicenotation`, and
+`package import --owner DarthPedro --collection-id 1` tracks all 52 packages, and running it again adds none.
 
 ### Slice 3 - Automatic daily collection
 

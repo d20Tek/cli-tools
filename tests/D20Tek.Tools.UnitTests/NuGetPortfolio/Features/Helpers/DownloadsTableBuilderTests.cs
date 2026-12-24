@@ -1,5 +1,6 @@
 using D20Tek.NuGet.Portfolio.Domain;
 using D20Tek.NuGet.Portfolio.Features.Helpers;
+using D20Tek.Tools.UnitTests.NuGetPortfolio.Fakes;
 
 namespace D20Tek.Tools.UnitTests.NuGetPortfolio.Features.Helpers;
 
@@ -11,8 +12,8 @@ public class DownloadsTableBuilderTests
     {
         // arrange
         var console = new TestConsole();
-        var pkg1 = TrackedPackageEntity.Create("Test.Package.1", 1).GetValue();
-        var pkg2 = TrackedPackageEntity.Create("Test.Package.2", 1).GetValue();
+        var pkg1 = TestPackage.Create("Test.Package.1", 1);
+        var pkg2 = TestPackage.Create("Test.Package.2", 1);
         PackageSnapshotEntity[] snapshots = [PackageSnapshotEntity.Create(101, pkg1), PackageSnapshotEntity.Create(202, pkg2)];
 
         // act
@@ -47,8 +48,8 @@ public class DownloadsTableBuilderTests
     {
         // arrange
         var console = new TestConsole();
-        var pkg1 = TrackedPackageEntity.Create("Test.Package.1", 1).GetValue();
-        var pkg2 = TrackedPackageEntity.Create("Test.Package.2", 1).GetValue();
+        var pkg1 = TestPackage.Create("Test.Package.1", 1);
+        var pkg2 = TestPackage.Create("Test.Package.2", 1);
         PackageSnapshotEntity[] snapshots = [PackageSnapshotEntity.Create(101, pkg1), PackageSnapshotEntity.Create(202, pkg2)];
 
         // act
@@ -65,8 +66,8 @@ public class DownloadsTableBuilderTests
     {
         // arrange
         var console = new TestConsole();
-        var pkg1 = TrackedPackageEntity.Create("Test.Package.1", 1).GetValue();
-        var pkg2 = TrackedPackageEntity.Create("Test.Package.2", 1).GetValue();
+        var pkg1 = TestPackage.Create("Test.Package.1", 1);
+        var pkg2 = TestPackage.Create("Test.Package.2", 1);
         PackageSnapshotEntity[] snapshots =
         [
             PackageSnapshotEntity.Create(100, pkg1, new DateOnly(2026, 12, 20)),

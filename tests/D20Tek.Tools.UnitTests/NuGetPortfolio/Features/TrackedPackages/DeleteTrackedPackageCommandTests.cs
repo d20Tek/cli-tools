@@ -33,10 +33,10 @@ public class DeleteTrackedPackageCommandTests
                 CollectionEntity.Create("Test-Collection-2").GetValue(),
             ],
             [
-                TrackedPackageEntity.Create("Test.Package.1", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.2", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.3", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.4", 2).GetValue(),
+                TestPackage.Create("Test.Package.1", 1),
+                TestPackage.Create("Test.Package.2", 1),
+                TestPackage.Create("Test.Package.3", 1),
+                TestPackage.Create("Test.Package.4", 2),
             ]);
         var context = CommandAppContextFactory.CreateWithMemoryDb(db);
 
@@ -54,8 +54,8 @@ public class DeleteTrackedPackageCommandTests
     public async Task ExecuteAsync_WithSnapshots_ShouldRemovePackageAndSnapshots()
     {
         // arrange
-        var pkg1 = TrackedPackageEntity.Create("Test.Package.1", 1).GetValue();
-        var pkg2 = TrackedPackageEntity.Create("Test.Package.2", 1).GetValue();
+        var pkg1 = TestPackage.Create("Test.Package.1", 1);
+        var pkg2 = TestPackage.Create("Test.Package.2", 1);
         var db = InMemoryDbContext.InitializeDatabase(
             [
                 CollectionEntity.Create("Test-Collection-1").GetValue(),

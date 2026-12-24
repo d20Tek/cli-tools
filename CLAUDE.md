@@ -54,6 +54,13 @@ overridable with the `NU_PORT_DB` environment variable (`DatabaseLocation`); tes
 so they pass a `TempDatabaseFile` connection string or use the in-memory `InMemoryDbContext`. `AppContextFactory`
 is the design-time factory for migrations. Work in progress is tracked in `plans/nu-port-completion-plan.md`.
 
+Collections are playlists: each NuGet package is tracked once (`TrackedPackages.PackageId` is unique, `NOCASE`)
+and owns its snapshots, while `CollectionPackages` links packages to any number of collections. Deleting a
+collection removes only links. In tests, build packages with `TestPackage.Create("Id", collectionIds...)`;
+`InMemoryDbContext.InitializeDatabase` saves collections first so those links resolve. When a migration changes
+existing data, check `Up` runs data steps before EF's column drops, and test it from the previous migration
+(see `AppDbContextTests`).
+
 Add migrations with the repo-local tool (`dotnet tool restore` first):
 
 ```bash

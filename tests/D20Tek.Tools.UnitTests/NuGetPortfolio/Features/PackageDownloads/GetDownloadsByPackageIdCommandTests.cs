@@ -18,10 +18,10 @@ public class GetDownloadsByPackageIdCommandTests
                 CollectionEntity.Create("Test-Collection-2").GetValue(),
             ],
             [
-                TrackedPackageEntity.Create("Test.Package.1", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.2", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.3", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.4", 2).GetValue(),
+                TestPackage.Create("Test.Package.1", 1),
+                TestPackage.Create("Test.Package.2", 1),
+                TestPackage.Create("Test.Package.3", 1),
+                TestPackage.Create("Test.Package.4", 2),
             ]);
         var context = CommandAppContextFactory.CreateWithMemoryDb(db);
 
@@ -64,7 +64,7 @@ public class GetDownloadsByPackageIdCommandTests
                 CollectionEntity.Create("Test-Collection-1").GetValue(),
             ],
             [
-                TrackedPackageEntity.Create("Test.Package.1", 1).GetValue(),
+                TestPackage.Create("Test.Package.1", 1),
             ]);
         var context = CommandAppContextFactory.CreateWithMemoryDb(db);
 

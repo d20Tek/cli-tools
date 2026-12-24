@@ -31,6 +31,7 @@ internal static class InMemoryDbContext
     public static AppDbContext InitializeDatabase(CollectionEntity[] entities, TrackedPackageEntity[] packages) =>
         InMemoryDbContext.Create().ToIdentity()
                          .Iter(db => db.Collections.AddRange(entities))
+                         .Iter(db => db.SaveChanges())
                          .Iter(db => db.TrackedPackages.AddRange(packages))
                          .Iter(db => db.SaveChanges());
 
@@ -40,6 +41,7 @@ internal static class InMemoryDbContext
         PackageSnapshotEntity[] snapshots) =>
         InMemoryDbContext.Create().ToIdentity()
                          .Iter(db => db.Collections.AddRange(entities))
+                         .Iter(db => db.SaveChanges())
                          .Iter(db => db.TrackedPackages.AddRange(packages))
                          .Iter(db => db.PackageSnapshots.AddRange(snapshots))
                          .Iter(db => db.SaveChanges());

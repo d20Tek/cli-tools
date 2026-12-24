@@ -47,11 +47,11 @@ public class DeleteCollectionCommandTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_WithPackageSnapshots_ShouldRemoveCollectionPackagesAndSnapshots()
+    public async Task ExecuteAsync_WithPackageSnapshots_ShouldKeepPackagesAndSnapshots()
     {
         // arrange
-        var pkg1 = TrackedPackageEntity.Create("Test.Package.1", 1).GetValue();
-        var pkg2 = TrackedPackageEntity.Create("Test.Package.2", 2).GetValue();
+        var pkg1 = TestPackage.Create("Test.Package.1", 1, 2);
+        var pkg2 = TestPackage.Create("Test.Package.2", 1);
         var db = InMemoryDbContext.InitializeDatabase(
             [
                 CollectionEntity.Create("Test-Collection-1").GetValue(),
@@ -71,7 +71,10 @@ public class DeleteCollectionCommandTests
         // assert
         Assert.AreEqual(Globals.S_OK, result.ExitCode);
         Assert.Contains("Collection deleted: 'Test-Collection-1' [Id: 1]", result.Output);
-        Assert.AreEqual(2, db.TrackedPackages.Single().Id);
-        Assert.AreEqual(2, db.PackageSnapshots.Single().TrackedPackageId);
+        Assert.AreEqual(2, db.TrackedPackages.Count());
+        Assert.AreEqual(2, db.PackageSnapshots.Count());
+        var link = db.CollectionPackages.Single();
+        Assert.AreEqual(2, link.CollectionId);
+        Assert.AreEqual(1, link.TrackedPackageId);
     }
 }

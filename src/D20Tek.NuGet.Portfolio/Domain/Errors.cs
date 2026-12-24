@@ -17,6 +17,19 @@ internal static class Errors
     public static readonly Error PackageIdMaxLength =
         Error.Validation("TrackedPackage.PackageId.MaxLength", "The tracked package id must be 256 characters or less.");
 
-    public static readonly Error CollectionIdRequired =
-        Error.Validation("TrackedPackage.CollectionId.Required", "The tracked package's collection id is required.");
+    public static Error PackageAlreadyTracked(string packageId) =>
+        Error.Conflict("TrackedPackage.AlreadyTracked", $"The package '{packageId}' is already tracked.");
+
+    public static Error PackageNotTracked(string packageId) =>
+        Error.NotFound("TrackedPackage.NotTracked", $"The package '{packageId}' is not tracked.");
+
+    public static Error PackageAlreadyInCollection(string packageId, int collectionId) =>
+        Error.Conflict(
+            "TrackedPackage.AlreadyInCollection",
+            $"The package '{packageId}' is already in the collection with id={collectionId}.");
+
+    public static Error PackageNotInCollection(string packageId, int collectionId) =>
+        Error.NotFound(
+            "TrackedPackage.NotInCollection",
+            $"The package '{packageId}' is not in the collection with id={collectionId}.");
 }

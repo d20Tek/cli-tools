@@ -30,6 +30,17 @@ internal sealed class CollectionCommandConfiguration : ICommandConfiguration
               .WithAlias("d")
               .WithDescription("Deletes a package collection by its id.")
               .WithExample(["collection", "delete", "--id", "123"]);
+
+            bc.AddCommand<AddCollectionPackageCommand>("add-package")
+              .WithAlias("add-pkg")
+              .WithDescription("Adds a package to a collection, tracking the package first if needed.")
+              .WithExample(["collection", "add-package", "--id", "1", "--package-id", "Test.Package.Id"]);
+
+            bc.AddCommand<RemoveCollectionPackageCommand>("remove-package")
+              .WithAlias("remove-pkg")
+              .WithAlias("rm-pkg")
+              .WithDescription("Removes a package from a collection. The package and its history are kept.")
+              .WithExample(["collection", "remove-package", "--id", "1", "--package-id", "Test.Package.Id"]);
         })
         .WithAlias("coll")
         .WithAlias("c");

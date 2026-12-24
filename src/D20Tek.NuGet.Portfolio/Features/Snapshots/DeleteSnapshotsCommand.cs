@@ -25,8 +25,12 @@ internal sealed class DeleteSnapshotsCommand(IAnsiConsole console, AppDbContext 
         return await settings.Pipe(s => EnsureIdInput(s))
                              .Pipe(s => _dbContext.Collections.GetEntityById(s.CollectionId)
                                  .BindAsync(c => _dbContext.DeleteSnapshotsByDate(c.Id, s.Date))
-                                 .RenderAsync(_console, c => $"{c} snapshots deleted for: '{s.Date}'."));
+                                 .RenderAsync(_console, c => DeletedMessage(c, s.Date)));
     }
+
+    private static string DeletedMessage(int count, DateOnly date) =>
+        $"{count} snapshots deleted for: '{date}'. Snapshots belong to their packages, so they are removed " +
+        $"from every collection that includes those {count} packages.";
 
     private Settings EnsureIdInput(Identity<Settings> settings) =>
         settings.Iter(r => r.CollectionId = _console.AskIfDefault(
