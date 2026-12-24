@@ -67,22 +67,25 @@ nu-port> exit
 ```
 
 ### Commands
-| Command | Purpose |
-|---|---|
-| `dash [-c <id>] [--top <n>] [--sort total\|day\|week\|change] [-d <date>]` | Portfolio dashboard. Shows every tracked package unless `-c` is given; lists the top 15 (`--top 0` for all) |
-| `package import --owner <name> [--collection-id <id>]` | Track all of an owner's packages, skipping any already tracked |
-| `package add --package-id <id> [--owner <name>] [--collection-id <id>]` | Track one package |
-| `package list` / `edit` / `delete` | List, rename, or stop tracking packages. Deleting a package deletes its history |
-| `package show (-p <nuget id> \| -i <id>) [--days <n>] [-d <date>]` | One package in detail: gains, a daily gains chart, and downloads by version |
-| `collection list` / `add` / `edit` / `delete` | Manage collections. Deleting a collection keeps its packages and their history |
-| `collection add-package` / `remove-package --id <id> --package-id <nuget id>` | Add or remove a package in a collection |
-| `snapshot add (-c <id> \| --all) [--quiet]` | Save today's counts. Running it again on the same day updates that day |
-| `snapshot week` / `month` / `year (-c <id> \| --all) [-d <date>]` | Totals, gains, change, and trend for the period ending today or `--date` |
-| `snapshot today -c <id>` / `snapshot delete -c <id> -d <date>` | List or delete one day's snapshots |
-| `snapshot export (-c <id> \| --all) -o <file> [-f csv\|json] [--versions] [--from <date>] [--to <date>] [--force]` | Export the history |
-| `get-current for-id` / `for-coll` / `for-all` | Check current counts on nuget.org without saving them |
+| Command | Aliases | Purpose |
+|---|---|---|
+| `dashboard [-c <id>] [--top <n>] [--sort total\|day\|week\|change] [-d <date>]` | `dash` | Portfolio dashboard. Shows every tracked package unless `-c` is given; lists the top 15 (`--top 0` for all) |
+| `package import --owner <name> [--collection-id <id>]` | `p imp` | Track all of an owner's packages, skipping any already tracked |
+| `package add --package-id <id> [--owner <name>] [--collection-id <id>]` | `p a`, `p +` | Track one package |
+| `package list` / `edit` / `delete` | `p ls` / `p e` / `p d` | List, rename, or stop tracking packages. Deleting a package deletes its history |
+| `package show (-p <nuget id> \| -i <id>) [--days <n>] [-d <date>]` | `p s` | One package in detail: gains, a daily gains chart, and downloads by version |
+| `collection list` / `add` / `edit` / `delete` | `c ls` / `c a` / `c e` / `c d` | Manage collections. Deleting a collection keeps its packages and their history |
+| `collection add-package` / `remove-package --id <id> --package-id <nuget id>` | `c add-pkg` / `c rm-pkg` | Add or remove a package in a collection |
+| `snapshot add (-c <id> \| --all) [--quiet]` | `s a`, `s +` | Save today's counts. Running it again on the same day updates that day |
+| `snapshot week` / `month` / `year (-c <id> \| --all) [-d <date>]` | `s w` / `s m` / `s y` | Totals, gains, change, and trend for the period ending today or `--date` |
+| `snapshot today -c <id>` / `snapshot delete -c <id> -d <date>` | `s t` / `s d` | List or delete one day's snapshots |
+| `snapshot export (-c <id> \| --all) -o <file> [-f csv\|json] [--versions] [--from <date>] [--to <date>] [--force]` | `s x` | Export the history |
+| `get-current for-id` / `for-coll` / `for-all` | `gc pid` / `gc cid` / `gc all` | Check current counts on nuget.org without saving them |
 
-Every command has `--help` with its options and examples. Dates can be written as `2026-12-24`.
+The aliases column shows the shortest form; longer ones also work: `coll` for `collection`, `pack` for `package`,
+`snap` for `snapshot`, `get-curr` and `curr` for `get-current`, and `del`, `ed`, `remove-pkg`, and `coll` (for
+`for-coll`) for the commands under them. Every command has `--help` with its options and examples. Dates can be
+written as `2026-12-24`.
 
 ### Reading the numbers
 - `~` before a gain means a day was missed, so the gain covers slightly more than the period.
@@ -91,9 +94,12 @@ Every command has `--help` with its options and examples. Dates can be written a
 - Sparklines and charts show gains, not totals, and missing days are drawn as `·`.
 - Downloads by version start with your first snapshot; until a full week of version history exists, the view
   says when it started.
+- Counts come from the nuget.org search API, which can trail the package page on nuget.org by a few hours.
+  The difference is never lost: it shows up in the next day's gain.
 
 ## Daily snapshots
-nu-port only knows what it has saved, so run this once a day:
+nu-port only knows what it has saved, so run this once a day, at about the same time each day so daily gains
+cover the same span:
 
 ```bash
 nu-port snapshot add --all --quiet
