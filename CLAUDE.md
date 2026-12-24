@@ -72,6 +72,13 @@ package totals, writes a `PackageVersionSnapshots` row only when a version's cou
 and appends a `SnapshotRuns` record (`AddSnapshotCommand`, `AppDbSnapshotOperations.SaveDownloadResults`).
 Package totals come from `totalDownloads`, never from summing versions, because unlisted versions are left out.
 
+Schedule: `schedule install|status|remove` (`Features/Schedule`) go through `ISnapshotScheduler`, picked by OS in
+`SnapshotScheduler.Create`: `WindowsTaskScheduler` (`schtasks` with task XML, run via `conhost.exe --headless`),
+`SystemdScheduler` (user units), and `CronScheduler` (prints a crontab line; never edits the crontab). They run
+external commands through `IProcessRunner`, which tests replace with `FakeProcessRunner`; command tests use
+`FakeSnapshotScheduler` and a test `ScheduleHost`. Never run `schedule install` from tests or a build folder
+against the real machine without asking: it registers a real scheduled task.
+
 Trend views: `snapshot week|month|year` (`TrendViewCommand`, one subclass per `TrendView`) load each package's
 history (`GetPackageHistories`) and run the pure `Domain/Trends/DownloadTrendCalculator`. Periods step back from
 the latest date by a count (`TrendPeriod.StepBack(date, n)`) so month ends do not drift. `Sparkline` is a

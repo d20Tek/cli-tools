@@ -22,6 +22,21 @@ public class FileSystemAdapterTests
     }
 
     [TestMethod]
+    public void DeleteFile_WithExistingFile_RemovesIt()
+    {
+        // arrange
+        var path = Path.Combine(_testFolder, "delete.md");
+        File.WriteAllText(path, "content");
+        var adapter = new FileSystemAdapter();
+
+        // act
+        adapter.DeleteFile(path);
+
+        // assert
+        Assert.IsFalse(File.Exists(path));
+    }
+
+    [TestMethod]
     public void Exists_WithExistingFile_ReturnsTrue()
     {
         // arrange

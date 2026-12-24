@@ -39,6 +39,22 @@ internal static class Errors
     public static Error ExportFileExists(string path) =>
         Error.Conflict("Export.File.Exists", $"The file '{path}' already exists. Use --force to overwrite it.");
 
+    public static Error SchedulerCommandFailed(string command, int exitCode, string message) =>
+        Error.Unexpected(
+            "Schedule.Command.Failed",
+            $"'{command}' failed with exit code {exitCode}: {message.Trim()}");
+
+    public static readonly Error ScheduleProgramUnknown =
+        Error.Unexpected("Schedule.Program.Unknown", "Can't tell where nu-port is running from.");
+
+    public static readonly Error ScheduleNeedsAppHost =
+        Error.Validation(
+            "Schedule.Program.DotNetHost",
+            "nu-port is running through 'dotnet', which can't be scheduled. Run the installed nu-port tool instead.");
+
+    public static readonly Error ScheduleDefinitionUnreadable =
+        Error.Unexpected("Schedule.Definition.Unreadable", "The installed schedule can't be read.");
+
     public static Error PackageAlreadyTracked(string packageId) =>
         Error.Conflict("TrackedPackage.AlreadyTracked", $"The package '{packageId}' is already tracked.");
 

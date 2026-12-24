@@ -2,6 +2,8 @@ namespace D20Tek.Tools.Common.Services;
 
 public interface IFileSystemAdapter
 {
+    void DeleteFile(string path);
+
     bool EnsureFolderExists(string path);
 
     IEnumerable<string> EnumerateFolderFiles(string path, string searchPattern);

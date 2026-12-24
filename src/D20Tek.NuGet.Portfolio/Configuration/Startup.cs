@@ -7,7 +7,8 @@ internal sealed class Startup : StartupBase
               .ApplyConfiguration(new CollectionCommandConfiguration())
               .ApplyConfiguration(new TrackedPackageCommandConfiguration())
               .ApplyConfiguration(new PackageDownloadsConfiguration())
-              .ApplyConfiguration(new SnapshotsCommandConfiguration());
+              .ApplyConfiguration(new SnapshotsCommandConfiguration())
+              .ApplyConfiguration(new ScheduleCommandConfiguration());
 
     public override void ConfigureServices(ITypeRegistrar registrar)
     {

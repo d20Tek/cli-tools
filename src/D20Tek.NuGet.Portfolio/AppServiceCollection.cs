@@ -1,4 +1,5 @@
 ﻿using D20Tek.NuGet.Portfolio.Abstractions;
+using D20Tek.NuGet.Portfolio.Features.Schedule;
 using D20Tek.NuGet.Portfolio.Persistence;
 using D20Tek.NuGet.Portfolio.Services;
 using D20Tek.Tools.Common.Services;
@@ -36,5 +37,12 @@ internal static class AppServiceCollection
                 .Iter(s => s.AddHttpClient<INuGetSearchClient, NuGetSearchClient>(client =>
                     client.DefaultRequestHeaders.UserAgent.ParseAdd("NuGet.Portfolio/1.0")))
                 .Iter(s => s.AddSingleton<IFileSystemAdapter, FileSystemAdapter>())
+                .Iter(s => s.AddSingleton<IProcessRunner, ProcessRunner>())
+                .Iter(s => s.AddSingleton(ScheduleHost.Current()))
+                .Iter(s => s.AddSingleton(p => SnapshotScheduler.Create(
+                    SnapshotScheduler.CurrentPlatform,
+                    p.GetRequiredService<IProcessRunner>(),
+                    p.GetRequiredService<IFileSystemAdapter>(),
+                    p.GetRequiredService<ScheduleHost>())))
                 .Get();
 }

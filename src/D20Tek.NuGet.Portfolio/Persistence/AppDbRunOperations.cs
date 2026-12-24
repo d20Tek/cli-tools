@@ -1,4 +1,5 @@
 using D20Tek.NuGet.Portfolio.Domain;
+using Microsoft.EntityFrameworkCore;
 
 namespace D20Tek.NuGet.Portfolio.Persistence;
 
@@ -15,4 +16,12 @@ internal static class AppDbRunOperations
             await context.SaveChangesAsync();
             return Result<SnapshotRunEntity>.Success(run);
         });
+
+    public static Result<SnapshotRunEntity[]> GetRecentSnapshotRuns(this AppDbContext context, int count) =>
+        Try.Run<SnapshotRunEntity[]>(() =>
+            context.SnapshotRuns.AsNoTracking()
+                                .OrderByDescending(r => r.StartedAt)
+                                .ThenByDescending(r => r.Id)
+                                .Take(count)
+                                .ToArray());
 }

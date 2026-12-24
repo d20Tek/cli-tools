@@ -9,6 +9,8 @@ internal sealed class FakeFileSystemAdapter(string fileContent = "", string[]? f
 
     public string LastWrittenContent { get; private set; } = string.Empty;
 
+    public void DeleteFile(string path) => _fileContent = string.Empty;
+
     public bool EnsureFolderExists(string path) => true;
 
     public IEnumerable<string> EnumerateFolderFiles(string path, string searchPattern) => folderFiles ?? [];

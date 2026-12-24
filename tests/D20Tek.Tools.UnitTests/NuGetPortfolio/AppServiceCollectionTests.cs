@@ -1,6 +1,8 @@
 using D20Tek.NuGet.Portfolio;
 using D20Tek.NuGet.Portfolio.Abstractions;
+using D20Tek.NuGet.Portfolio.Features.Schedule;
 using D20Tek.NuGet.Portfolio.Persistence;
+using D20Tek.NuGet.Portfolio.Services;
 using D20Tek.Tools.UnitTests.NuGetPortfolio.Fakes;
 using D20Tek.Tools.Common.Services;
 
@@ -25,6 +27,9 @@ public class AppServiceCollectionTests
         Assert.IsNotNull(services.FirstOrDefault(s => s.ServiceType == typeof(INuGetSearchClient)));
         Assert.IsNotNull(provider.GetService<INuGetSearchClient>());
         Assert.IsInstanceOfType<FileSystemAdapter>(provider.GetService<IFileSystemAdapter>());
+        Assert.IsInstanceOfType<ProcessRunner>(provider.GetService<IProcessRunner>());
+        Assert.IsNotNull(provider.GetService<ScheduleHost>());
+        Assert.IsNotNull(provider.GetService<ISnapshotScheduler>());
         Assert.IsTrue(File.Exists(file.FilePath));
     }
 

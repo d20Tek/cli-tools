@@ -8,7 +8,7 @@ Run nu-port in your favorite console window.
 ## Features
 - Track every package an owner has published on nuget.org with one command
 - Group packages into collections; a package can be in any number of collections
-- Save a daily snapshot of total downloads and downloads by version
+- Save a daily snapshot of total downloads and downloads by version, on a schedule nu-port sets up for you
 - Dashboard with portfolio totals, daily and weekly gains, 8-week trends, and top gainers
 - Week, month, and year views with gains, change against the previous period, and sparklines
 - Package detail with a daily gains chart and downloads by version
@@ -33,11 +33,12 @@ dotnet tool update --global nu-port
 ```bash
 nu-port package import --owner <your nuget.org name> --collection-id 1   # track all of your packages
 nu-port snapshot add --all                                              # save today's counts
+nu-port schedule install                                                # save them every day at 12:10
 nu-port dash                                                            # see the portfolio
 ```
 
 Gains need history: `+1d` appears after the second daily snapshot, `+7d` after a week, and `vs prev` after
-two weeks. Run `snapshot add --all` once a day (see [Daily snapshots](#daily-snapshots)).
+two weeks (see [Daily snapshots](#daily-snapshots)).
 
 ## Usage
 ```
@@ -55,6 +56,7 @@ COMMANDS:
     package        Manages tracked packages and shows one package in detail
     get-current    Gets current download counts from nuget.org without saving them
     snapshot       Saves, views, and exports daily download snapshots
+    schedule       Installs, checks, or removes the daily snapshot schedule
 ```
 
 Running `nu-port` with no arguments starts **interactive mode**, where you can run multiple commands in a
@@ -81,6 +83,7 @@ nu-port> exit
 | `snapshot today -c <id>` / `snapshot delete -c <id> -d <date>` | `s t` / `s d` | List or delete one day's snapshots |
 | `snapshot export (-c <id> \| --all) -o <file> [-f csv\|json] [--versions] [--from <date>] [--to <date>] [--force]` | `s x` | Export the history |
 | `get-current for-id` / `for-coll` / `for-all` | `gc pid` / `gc cid` / `gc all` | Check current counts on nuget.org without saving them |
+| `schedule install [--time HH:mm]` / `status` / `remove` | `sch i` / `sch st` / `sch rm` | Set up, check, or remove the daily snapshot (see [Daily snapshots](#daily-snapshots)) |
 
 The aliases column shows the shortest form; longer ones also work: `coll` for `collection`, `pack` for `package`,
 `snap` for `snapshot`, `get-curr` and `curr` for `get-current`, and `del`, `ed`, `remove-pkg`, and `coll` (for
@@ -98,16 +101,33 @@ written as `2026-12-24`.
   The difference is never lost: it shows up in the next day's gain.
 
 ## Daily snapshots
-nu-port only knows what it has saved, so run this once a day, at about the same time each day so daily gains
-cover the same span:
+nu-port only knows what it has saved, so it needs to run once a day, at about the same time each day so daily
+gains cover the same span. Let nu-port set that up:
 
 ```bash
-nu-port snapshot add --all --quiet
+nu-port schedule install                # every day at 12:10 local time
+nu-port schedule install --time 18:30   # or pick a time (24-hour clock); running it again changes the time
+nu-port schedule status                 # whether it is installed, the next run, and the last 5 runs
+nu-port schedule remove                 # remove it
 ```
 
-`--quiet` prints nothing on success and never prompts, so it suits a scheduler. It exits with `0` when every
-package was saved, `1` when some failed, and `-1` when nothing was saved. Until nu-port can install the schedule
-itself, add it to Windows Task Scheduler, a systemd timer, or cron.
+The schedule runs `nu-port snapshot add --all --quiet` as you, using the installed tool's path, so install the
+tool with `dotnet tool install --global nu-port` before scheduling it. `--quiet` prints nothing on success and
+never prompts. It exits with `0` when every package was saved, `1` when some failed, and `-1` when nothing was
+saved; `schedule status` shows each run's results, including failures.
+
+Run the schedule on one machine only. Each machine keeps its own database, so two schedules would build two
+separate histories.
+
+| Platform | What `schedule install` does |
+|---|---|
+| Windows | Adds the Task Scheduler task "nu-port daily snapshot". It runs without opening a window, runs a missed start when the PC wakes, runs on battery, and waits for a network connection. |
+| Linux | Adds the systemd user units `nu-port-snapshot.service` and `.timer` in `~/.config/systemd/user` and enables the timer. A missed start runs after the next boot. User timers only run while you're logged in unless you run `loginctl enable-linger`. |
+| macOS | Prints a `crontab` line to add with `crontab -e`; nu-port doesn't edit your crontab. `schedule status` finds the line, and `schedule remove` tells you which line to delete. cron skips runs while the Mac is asleep. |
+
+If you use `NU_PORT_DB`, set it before installing. On Linux and macOS, the schedule includes it. On Windows, the
+task only sees it when it's a user environment variable (`setx NU_PORT_DB <path>`), and `schedule install` warns
+when it isn't.
 
 ## Exporting
 ```bash

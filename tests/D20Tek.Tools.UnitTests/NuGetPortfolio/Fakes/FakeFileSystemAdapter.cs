@@ -9,6 +9,14 @@ internal sealed class FakeFileSystemAdapter(bool throwOnWrite = false) : IFileSy
 
     public List<string> Folders { get; } = [];
 
+    public List<string> Deleted { get; } = [];
+
+    public void DeleteFile(string path)
+    {
+        Deleted.Add(path);
+        Files.Remove(path);
+    }
+
     public bool EnsureFolderExists(string path)
     {
         Folders.Add(path);

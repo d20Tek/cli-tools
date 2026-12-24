@@ -1,6 +1,6 @@
 # NuPort (`nu-port`) - Completion Plan
 
-> Status: In progress - slices 1 through 8 done; slice 9 remains
+> Status: In progress - slices 1 through 9 built; slice 9 waits on two days of scheduled Windows runs
 > Date: 2026-12-23
 > Project: `src/D20Tek.NuGet.Portfolio`
 > Builds on: `src/D20Tek.NuGet.Portfolio/remaining-tasks.md` (mapped in section 7; the file was removed in slice 8)
@@ -378,16 +378,28 @@ is about 20 MB because it carries SQLite native libraries for every platform.
 
 ### Slice 9 - Schedule commands
 
-- [ ] `schedule install [--time HH:mm]`, `schedule status`, and `schedule remove` (section 5)
-- [ ] Windows: a Task Scheduler task, registered with `schtasks.exe`
-- [ ] Linux: a `systemd` user timer and service
-- [ ] macOS: no automatic install; `schedule install` prints the `crontab` line to add by hand
-- [ ] Platform-specific code behind one interface, so the commands are tested with a fake scheduler
-- [ ] README section for each platform
+- [x] `schedule install [--time HH:mm]`, `schedule status`, and `schedule remove` (section 5)
+- [x] Windows: a Task Scheduler task, registered with `schtasks.exe`
+- [x] Linux: a `systemd` user timer and service
+- [x] macOS: no automatic install; `schedule install` prints the `crontab` line to add by hand
+- [x] Platform-specific code behind one interface, so the commands are tested with a fake scheduler
+- [x] README section for each platform
+- [ ] The installed Windows task saves snapshots on two days in a row
 
 **Done when:** on Windows, `schedule install` creates a task that has saved snapshots on two days in a row
 with nobody running nu-port, `schedule status` reports its last and next run, and `schedule remove` deletes
 it. The Linux unit files are checked on a Linux machine or in WSL.
+
+**Notes:** `ISnapshotScheduler` has `WindowsTaskScheduler`, `SystemdScheduler`, and `CronScheduler`; external
+commands go through `IProcessRunner`, and only the real `ProcessRunner` is excluded from coverage.
+- Windows: the task runs `conhost.exe --headless <nu-port>` (decision D5), so no window opens. Its XML has no
+  declaration, because `schtasks /Create /XML` rejects one that names UTF-8. Status reads `schtasks /Query /XML`,
+  which is the same in every Windows language, and works out the next run from the saved time.
+- `schedule status` shows the last 5 `SnapshotRuns`, so failures show the same way on every platform.
+- Linux: WSL here has only the `docker-desktop` distribution, so the units were checked in a Debian container
+  instead: `systemd-analyze --user verify` passes on systemd 257, and `systemd-analyze calendar` accepts the
+  timer. A timer firing under a live user session has not been tested.
+- Install, status, and remove were run against the real Task Scheduler before the tests were written.
 
 ## 5. Daily schedule
 
@@ -412,8 +424,7 @@ nu-port schedule remove                   # unregisters it
 | Linux | `systemd` user timer and service in `~/.config/systemd/user` | `Persistent=true` runs a missed start after boot |
 | macOS | Printed `crontab` line only | cron skips runs while the Mac is asleep |
 
-If the machine stays off all day, that day has no snapshot, and the delta rules handle the gap. Until slice
-9, run `nu-port snapshot add --all` by hand once a day.
+If the machine stays off all day, that day has no snapshot, and the delta rules handle the gap.
 
 ## 6. Decisions
 
@@ -423,6 +434,7 @@ If the machine stays off all day, that day has no snapshot, and the delta rules 
 | D2 | Publish to nuget.org, or keep it for local use? | **Decided: publish to nuget.org.** In slice 8, set `IsPackable` and `PackAsTool` to `true`, so the next release tag publishes it with the other tools. The `nu-port` package id was free on 2026-12-23 |
 | D3 | Track the old packages too, such as `D20Tek.Common`? | **Decided: not for now.** A separate "Legacy" collection can be added later if needed, with no code changes |
 | D4 | Run on the laptop, or in the cloud? | Laptop first. Consider a scheduled GitHub Action only if gaps become a problem, because the database would then need shared storage |
+| D5 | Should the Windows task open a console window? | **Decided: no.** It runs through `conhost.exe --headless` (Windows 10 1809 and later; works but isn't documented). The S4U logon type would also hide it but can need admin rights |
 
 **Still to check:** when nuget.org refreshes its download counts each day. If the counts often look
 unchanged at 12:10, move the run later.
