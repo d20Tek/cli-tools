@@ -13,6 +13,12 @@ internal sealed class TrackedPackageCommandConfiguration : ICommandConfiguration
               .WithDescription("Lists all of your tracked packages.")
               .WithExample(["package", "list"]);
 
+            bc.AddCommand<ShowPackageCommand>("show")
+              .WithAlias("s")
+              .WithDescription("Shows one package in detail: totals, daily gains, and downloads by version.")
+              .WithExample(["package", "show", "--package-id", "d20tek-dicenotation"])
+              .WithExample(["package", "show", "--id", "1", "--days", "30", "--date", "2026-12-24"]);
+
             bc.AddCommand<AddTrackedPackageCommand>("add")
               .WithAlias("a")
               .WithAlias("+")

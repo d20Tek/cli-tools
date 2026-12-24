@@ -39,8 +39,6 @@ internal sealed class DashboardCommand(IAnsiConsole console, AppDbContext dbCont
     public const int DefaultTop = 15;
     private const int TopGainers = 5;
     private const int SeriesCells = 8;
-    private const int AsciiBarWidth = 30;
-    private const int MaxChartWidth = 70;
 
     private readonly IAnsiConsole _console = console;
     private readonly AppDbContext _dbContext = dbContext;
@@ -155,32 +153,12 @@ internal sealed class DashboardCommand(IAnsiConsole console, AppDbContext dbCont
                           .OrderByDescending(r => r.Week.Gain!.Value)
                           .ThenBy(r => r.PackageId, StringComparer.OrdinalIgnoreCase)
                           .Take(TopGainers)
-                          .Select(r => (r.PackageId, Gain: r.Week.Gain!.Value))
+                          .Select(r => (r.PackageId, r.Week.Gain!.Value))
                           .ToArray();
         if (gainers.Length == 0) return;
 
         _console.WriteLine();
         _console.MarkupLine("[bold]Top gainers this week[/]");
-        _console.Write(_console.Profile.Capabilities.Unicode ? CreateBarChart(gainers) : CreateAsciiBars(gainers));
+        _console.Write(GainBars.Create(gainers, _console.Profile.Width, _console.Profile.Capabilities.Unicode));
     }
-
-    private BarChart CreateBarChart((string PackageId, long Gain)[] gainers) =>
-        new BarChart().Width(Math.Min(_console.Profile.Width, MaxChartWidth))
-                      .AddItems(gainers, g => new BarChartItem(ShortLabel(g.PackageId), g.Gain, Color.Green));
-
-    private static Grid CreateAsciiBars((string PackageId, long Gain)[] gainers)
-    {
-        var max = gainers[0].Gain;
-        var grid = new Grid().AddColumn().AddColumn().AddColumn(new GridColumn().RightAligned());
-        gainers.ForEach(g => grid.AddRow(
-            new Text(ShortLabel(g.PackageId)),
-            new Text(new string('#', Math.Max(1, (int)Math.Round((double)g.Gain / max * AsciiBarWidth)))),
-            new Text(g.Gain.ToString("N0"))));
-        return grid;
-    }
-
-    private static string ShortLabel(string packageId) =>
-        packageId.Length <= DashboardLayout.MaxPackageWidth
-            ? packageId
-            : $"{packageId[..(DashboardLayout.MaxPackageWidth - 3)]}...";
 }

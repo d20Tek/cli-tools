@@ -1,6 +1,6 @@
 # NuPort (`nu-port`) - Completion Plan
 
-> Status: In progress - slices 1 through 6 done
+> Status: In progress - slices 1 through 7 done
 > Date: 2026-12-23
 > Project: `src/D20Tek.NuGet.Portfolio`
 > Builds on: `src/D20Tek.NuGet.Portfolio/remaining-tasks.md` (mapped to this plan in section 7)
@@ -177,7 +177,12 @@ All calculations go in one pure class, `DownloadTrendCalculator`, with no consol
 A 7-day gain needs 8 daily snapshots, which is the range `DateRange.ForWeekEnding` already returns.
 
 Periods step back from Latest by a count (`AddMonths(-2)`, not `AddMonths(-1)` twice), so month ends do not
-drift: on Mar 31, the month baselines are Feb 28 and Jan 31. Per-version gains are decided in slice 7.
+drift: on Mar 31, the month baselines are Feb 28 and Jan 31.
+
+Per-version gains (`VersionTrendCalculator`): a version's count on a day is its newest row on or before that day.
+A version with no row before the window counts from 0 when the package's version history began earlier (a new
+release). When the history began inside the window, gains are measured from the history's first day and the
+view says so.
 
 **Example:** with 1,000 on Dec 10, 1,095 on Dec 17, and 1,229 on Dec 24, the 7-day gain on Dec 24 is 134.
 The previous gain is 95, so the change is +41%.
@@ -351,10 +356,12 @@ most 32 characters when measuring the fit (longer names are cut with an ellipsis
 
 ### Slice 7 - Package detail
 
-- [ ] Column chart renderable, with tests
-- [ ] `package show`, with daily gains and downloads by version
+- [x] Column chart renderable, with tests (`ColumnChart`, ASCII fallback)
+- [x] `package show` (`-p <nuget id>` or `-i <id>`, `--days 2-60`, `-d <date>`), with daily gains and downloads by version
 
 **Done when:** the uptake of a new release can be seen without opening nuget.org.
+
+The dashboard's gainer bars moved to a shared `GainBars` helper, which `package show` also uses for versions.
 
 ### Slice 8 - Export and packaging
 

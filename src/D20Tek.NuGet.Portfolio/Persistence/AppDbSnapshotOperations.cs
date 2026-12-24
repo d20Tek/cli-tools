@@ -121,4 +121,14 @@ internal static class AppDbSnapshotOperations
                                  .ToLookup(s => s.TrackedPackageId);
             return packages.Select(p => new PackageHistory(p.PackageId, history[p.Id].ToDownloadPoints())).ToArray();
         });
+
+    public static Result<VersionPoint[]> GetVersionHistory(
+        this AppDbContext context,
+        int trackedPackageId,
+        DateOnly onOrBefore) =>
+        Try.Run<VersionPoint[]>(() =>
+            context.PackageVersionSnapshots.AsNoTracking()
+                   .Where(v => v.TrackedPackageId == trackedPackageId && v.SnapshotDate <= onOrBefore)
+                   .Select(v => new VersionPoint(v.Version, v.SnapshotDate, v.Downloads))
+                   .ToArray());
 }

@@ -33,4 +33,20 @@ internal static class AppDbQueries
 
     public static bool IsPackageIdTrackedByOther(this AppDbContext context, string packageId, int id) =>
         context.TrackedPackages.Any(x => x.PackageId == packageId && x.Id != id);
+
+    public static Result<TrackedPackageEntity> GetTrackedPackageDetails(this AppDbContext context, int id) =>
+        ToResult(
+            PackageDetails(context).FirstOrDefault(x => x.Id == id),
+            Errors.EntityNotFound(nameof(TrackedPackageEntity), id));
+
+    public static Result<TrackedPackageEntity> GetTrackedPackageDetails(this AppDbContext context, string packageId) =>
+        ToResult(
+            PackageDetails(context).FirstOrDefault(x => x.PackageId == packageId),
+            Errors.PackageNotTracked(packageId));
+
+    private static IQueryable<TrackedPackageEntity> PackageDetails(AppDbContext context) =>
+        context.TrackedPackages.AsNoTracking().Include(x => x.Collections).ThenInclude(x => x.Collection);
+
+    private static Result<TrackedPackageEntity> ToResult(TrackedPackageEntity? package, Error notFound) =>
+        package is null ? Result<TrackedPackageEntity>.Failure(notFound) : package;
 }

@@ -75,6 +75,8 @@ NuPort-free Spectre renderable with an ASCII fallback. `SnapshotScope` resolves 
 `dashboard` (`dash`, `Features/Dashboard`) reuses the same trends; `DashboardLayout` drops `vs prev`, `+1d`, then the
 trend column until the table fits `console.Profile.Width`. Command tests set `context.Console.Profile.Width` and
 `.Capabilities.Unicode` to exercise these paths.
+`package show` adds `ColumnChart` (daily gains) and per-version gains from `VersionTrendCalculator`; version rows
+are sparse, so a version's count carries forward from its newest row.
 
 Add migrations with the repo-local tool (`dotnet tool restore` first):
 
