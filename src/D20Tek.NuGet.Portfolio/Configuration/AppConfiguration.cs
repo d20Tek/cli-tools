@@ -21,6 +21,7 @@ internal sealed class AppConfiguration : ICommandConfiguration
               .WithDescription("Shows the portfolio: totals, daily and weekly gains, trends, and top gainers.")
               .WithExample(["dashboard"])
               .WithExample(["dash", "--sort", "change", "--top", "0"])
+              .WithExample(["dash", "--sort", "name", "--top", "0"])
               .WithExample(["dash", "--collection-id", "1", "--date", "2026-12-24"]);
     }
 }

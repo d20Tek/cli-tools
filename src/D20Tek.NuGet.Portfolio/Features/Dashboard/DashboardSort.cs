@@ -5,5 +5,6 @@ internal enum DashboardSort
     Week,
     Total,
     Day,
-    Change
+    Change,
+    Name
 }

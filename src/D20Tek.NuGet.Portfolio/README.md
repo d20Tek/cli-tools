@@ -71,7 +71,7 @@ nu-port> exit
 ### Commands
 | Command | Aliases | Purpose |
 |---|---|---|
-| `dashboard [-c <id>] [--top <n>] [--sort total\|day\|week\|change] [-d <date>]` | `dash` | Portfolio dashboard. Shows every tracked package unless `-c` is given; lists the top 15 (`--top 0` for all) |
+| `dashboard [-c <id>] [--top <n>] [--sort total\|day\|week\|change\|name] [-d <date>]` | `dash` | Portfolio dashboard. Shows every tracked package unless `-c` is given; lists the top 15 (`--top 0` for all). `--sort name` lists packages A to Z |
 | `package import --owner <name> [--collection-id <id>]` | `p imp` | Track all of an owner's packages, skipping any already tracked |
 | `package add --package-id <id> [--owner <name>] [--collection-id <id>]` | `p a`, `p +` | Track one package |
 | `package list` / `edit` / `delete` | `p ls` / `p e` / `p d` | List, rename, or stop tracking packages. Deleting a package deletes its history |

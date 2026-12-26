@@ -61,6 +61,41 @@ public class DashboardCommandTests
     }
 
     [TestMethod]
+    public async Task Dashboard_WithNameSort_OrdersPackagesAlphabetically()
+    {
+        // arrange
+        var context = CreateContext(CreateDatabase(), width: 120, unicode: true);
+
+        // act
+        var result = await context.RunAsync(["dash", "--sort", "name", "-d", ReportDate]);
+
+        // assert
+        Assert.AreEqual(Globals.S_OK, result.ExitCode);
+        AssertInOrder(result.Output, "Alpha", "Beta", "Delta", "Gamma");
+    }
+
+    [TestMethod]
+    public async Task Dashboard_WithNameSort_IgnoresCaseAndMissingSnapshots()
+    {
+        // arrange
+        var pkg = TestPackage.Create("charlie");
+        var db = InMemoryDbContext.InitializeDatabase(
+            [],
+            [TestPackage.Create("Bravo"), pkg, TestPackage.Create("alpha")],
+            [Snapshot(pkg, 24, 5)]);
+        var context = CreateContext(db, width: 120, unicode: true);
+
+        // act
+        var result = await context.RunAsync(["dash", "--sort", "name", "--top", "2", "-d", ReportDate]);
+
+        // assert
+        Assert.AreEqual(Globals.S_OK, result.ExitCode);
+        AssertInOrder(result.Output, "alpha", "Bravo");
+        Assert.DoesNotContain("│ charlie", result.Output);
+        StringAssert.Contains(result.Output, "and 1 more");
+    }
+
+    [TestMethod]
     public async Task Dashboard_WithTop_ListsOnlyTopPackagesAndCountsTheRest()
     {
         // arrange

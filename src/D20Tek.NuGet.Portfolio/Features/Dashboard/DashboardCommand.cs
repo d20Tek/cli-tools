@@ -22,7 +22,7 @@ internal sealed class DashboardCommand(IAnsiConsole console, AppDbContext dbCont
         public int Top { get; set; } = DefaultTop;
 
         [CommandOption("-s|--sort")]
-        [Description("Sort packages by total, day, week (default), or change. Largest first.")]
+        [Description("Sort packages by total, day, week (default), or change, largest first; or by name, A to Z.")]
         [DefaultValue(DashboardSort.Week)]
         public DashboardSort Sort { get; set; } = DashboardSort.Week;
 
@@ -131,6 +131,11 @@ internal sealed class DashboardCommand(IAnsiConsole console, AppDbContext dbCont
     }
 
     private static IEnumerable<DashboardRow> SortRows(DashboardRow[] rows, DashboardSort sort) =>
+        sort == DashboardSort.Name
+            ? rows.OrderBy(r => r.PackageId, StringComparer.OrdinalIgnoreCase)
+            : SortByKey(rows, sort);
+
+    private static IEnumerable<DashboardRow> SortByKey(DashboardRow[] rows, DashboardSort sort) =>
         rows.Select(r => (Row: r, Key: SortKey(r, sort)))
             .OrderByDescending(x => x.Key is not null)
             .ThenByDescending(x => x.Key)
