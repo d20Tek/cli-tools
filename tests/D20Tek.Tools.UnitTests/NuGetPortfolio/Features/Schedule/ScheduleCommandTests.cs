@@ -132,7 +132,8 @@ public class ScheduleCommandTests
     [DataRow(null, "Can't tell where nu-port is running from.", DisplayName = "No process path")]
     [DataRow("", "Can't tell where nu-port is running from.", DisplayName = "Empty process path")]
     [DataRow("/usr/share/dotnet/dotnet", "running through 'dotnet'", DisplayName = "dotnet host")]
-    [DataRow(@"C:\Program Files\dotnet\DOTNET.exe", "running through 'dotnet'", DisplayName = "dotnet.exe host")]
+    // forward slashes are a path separator on every OS, so this row behaves the same in CI on Linux.
+    [DataRow("C:/Program Files/dotnet/DOTNET.exe", "running through 'dotnet'", DisplayName = "dotnet.exe host")]
     public async Task Install_WithUnschedulableProgram_ReturnsError(string? processPath, string message)
     {
         // arrange
