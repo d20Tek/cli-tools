@@ -1,5 +1,6 @@
 using D20Tek.NuGet.Portfolio.Features.Schedule;
 using D20Tek.Tools.UnitTests.NuGetPortfolio.Fakes;
+using System.Globalization;
 using System.Xml.Linq;
 
 namespace D20Tek.Tools.UnitTests.NuGetPortfolio.Features.Schedule;
@@ -13,7 +14,9 @@ public class WindowsTaskSchedulerTests
     private const string ProgramPath = @"C:\Users\me\.dotnet\tools\nu-port.exe";
     private static readonly XNamespace _ns = "http://schemas.microsoft.com/windows/2004/02/mit/task";
     private static readonly ScheduledRun _run = new(ProgramPath, new(12, 10), null, null);
-    private static readonly ScheduleHost _host = new(ProgramPath, "config", "temp", null, null, null);
+    private static readonly TimeZoneInfo _zone = TestTimeZones.Pacific;
+    private static readonly DateTime _winterNow = new(2026, 12, 27, 19, 0, 0, DateTimeKind.Utc);
+    private static readonly ScheduleHost _host = new(ProgramPath, "config", "temp", null, null, null, _zone);
 
     [TestMethod]
     public void BuildTaskXml_WritesDailyHeadlessTask()
@@ -21,12 +24,12 @@ public class WindowsTaskSchedulerTests
         // arrange
 
         // act
-        var xml = WindowsTaskScheduler.BuildTaskXml(_run, new DateOnly(2026, 12, 24));
+        var xml = WindowsTaskScheduler.BuildTaskXml(_run, new DateOnly(2026, 12, 24), _zone);
 
         // assert
         var task = XDocument.Parse(xml).Root!;
         Assert.IsFalse(xml.StartsWith("<?xml", StringComparison.Ordinal));
-        Assert.AreEqual("2026-12-24T12:10:00", task.Descendants(_ns + "StartBoundary").Single().Value);
+        Assert.AreEqual("2026-12-24T12:10:00-08:00", task.Descendants(_ns + "StartBoundary").Single().Value);
         Assert.AreEqual("1", task.Descendants(_ns + "DaysInterval").Single().Value);
         Assert.AreEqual("conhost.exe", task.Descendants(_ns + "Command").Single().Value);
         Assert.AreEqual($"--headless {_run.CommandLine}", task.Descendants(_ns + "Arguments").Single().Value);
@@ -37,13 +40,44 @@ public class WindowsTaskSchedulerTests
     }
 
     [TestMethod]
+    public void BuildTaskXml_DuringDaylightSaving_WritesDaylightOffset()
+    {
+        // arrange
+
+        // act
+        var xml = WindowsTaskScheduler.BuildTaskXml(_run, new DateOnly(2026, 7, 1), _zone);
+
+        // assert
+        var task = XDocument.Parse(xml).Root!;
+        Assert.AreEqual("2026-07-01T12:10:00-07:00", task.Descendants(_ns + "StartBoundary").Single().Value);
+    }
+
+    [TestMethod]
+    [DataRow("2026-12-24T20:10:00+00:00", "2026-12-27T19:00:00Z", 12, 10, DisplayName = "Stored as UTC, winter")]
+    [DataRow("2026-12-24T20:10:00Z", "2026-12-27T19:00:00Z", 12, 10, DisplayName = "Z suffix, winter")]
+    [DataRow("2026-12-24T12:10:00-08:00", "2026-12-27T19:00:00Z", 12, 10, DisplayName = "Local offset, winter")]
+    [DataRow("2026-12-24T20:10:00+00:00", "2027-07-01T19:00:00Z", 13, 10, DisplayName = "Stored as UTC, summer")]
+    public void ParseTaskXml_WithOffset_ShowsTodaysLocalClockTime(string start, string now, int hour, int minute)
+    {
+        // arrange
+        var xml = TaskXml(null, "<Command>nu-port.exe</Command>", start);
+        var utcNow = DateTime.Parse(now, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal);
+
+        // act
+        var result = WindowsTaskScheduler.ParseTaskXml(xml, _zone, utcNow);
+
+        // assert
+        Assert.AreEqual(new TimeOnly(hour, minute), result.GetValue().Time);
+    }
+
+    [TestMethod]
     public void ParseTaskXml_WithBuiltTask_ReadsTimeAndCommand()
     {
         // arrange
-        var xml = WindowsTaskScheduler.BuildTaskXml(_run with { Time = new(6, 5) }, new DateOnly(2026, 12, 24));
+        var xml = WindowsTaskScheduler.BuildTaskXml(_run with { Time = new(6, 5) }, new DateOnly(2026, 12, 24), _zone);
 
         // act
-        var result = WindowsTaskScheduler.ParseTaskXml(xml);
+        var result = WindowsTaskScheduler.ParseTaskXml(xml, _zone, _winterNow);
 
         // assert
         Assert.IsTrue(result.IsSuccess);
@@ -61,10 +95,11 @@ public class WindowsTaskSchedulerTests
         var xml = TaskXml("<Enabled>false</Enabled>", "<Command>nu-port.exe</Command><Arguments>snapshot</Arguments>");
 
         // act
-        var result = WindowsTaskScheduler.ParseTaskXml(xml);
+        var result = WindowsTaskScheduler.ParseTaskXml(xml, _zone, _winterNow);
 
         // assert
         var info = result.GetValue();
+        Assert.AreEqual(new TimeOnly(7, 30), info.Time);
         Assert.AreEqual("nu-port.exe snapshot", info.Command);
         Assert.IsFalse(info.Enabled);
     }
@@ -76,7 +111,7 @@ public class WindowsTaskSchedulerTests
         var xml = TaskXml(null, "<Command>nu-port.exe</Command>");
 
         // act
-        var result = WindowsTaskScheduler.ParseTaskXml(xml);
+        var result = WindowsTaskScheduler.ParseTaskXml(xml, _zone, _winterNow);
 
         // assert
         var info = result.GetValue();
@@ -91,7 +126,7 @@ public class WindowsTaskSchedulerTests
         var xml = TaskXml("<StartWhenAvailable>true</StartWhenAvailable>", "<Command>nu-port.exe</Command>");
 
         // act
-        var result = WindowsTaskScheduler.ParseTaskXml(xml);
+        var result = WindowsTaskScheduler.ParseTaskXml(xml, _zone, _winterNow);
 
         // assert
         Assert.IsTrue(result.GetValue().Enabled);
@@ -105,7 +140,7 @@ public class WindowsTaskSchedulerTests
         // arrange
 
         // act
-        var result = WindowsTaskScheduler.ParseTaskXml(xml);
+        var result = WindowsTaskScheduler.ParseTaskXml(xml, _zone, _winterNow);
 
         // assert
         Assert.IsTrue(result.IsFailure);
@@ -203,9 +238,11 @@ public class WindowsTaskSchedulerTests
     public void GetSchedule_WithInstalledTask_ReturnsSchedule()
     {
         // arrange
-        var xml = WindowsTaskScheduler.BuildTaskXml(_run, new DateOnly(2026, 12, 24));
+        // UTC has no daylight saving, so the result doesn't depend on today's date.
+        var xml = WindowsTaskScheduler.BuildTaskXml(_run, new DateOnly(2026, 12, 24), TimeZoneInfo.Utc);
         var runner = new FakeProcessRunner().Returns(Query, 0, xml);
-        var scheduler = new WindowsTaskScheduler(runner, new FakeFileSystemAdapter(), _host);
+        var host = _host with { TimeZone = TimeZoneInfo.Utc };
+        var scheduler = new WindowsTaskScheduler(runner, new FakeFileSystemAdapter(), host);
 
         // act
         var result = scheduler.GetSchedule();
@@ -248,7 +285,7 @@ public class WindowsTaskSchedulerTests
     public void Remove_WithInstalledTask_DeletesIt()
     {
         // arrange
-        var xml = WindowsTaskScheduler.BuildTaskXml(_run, new DateOnly(2026, 12, 24));
+        var xml = WindowsTaskScheduler.BuildTaskXml(_run, new DateOnly(2026, 12, 24), _zone);
         var runner = new FakeProcessRunner().Returns(Query, 0, xml);
         var scheduler = new WindowsTaskScheduler(runner, new FakeFileSystemAdapter(), _host);
 
@@ -279,7 +316,7 @@ public class WindowsTaskSchedulerTests
     public void Remove_WhenDeleteFails_ReturnsError()
     {
         // arrange
-        var xml = WindowsTaskScheduler.BuildTaskXml(_run, new DateOnly(2026, 12, 24));
+        var xml = WindowsTaskScheduler.BuildTaskXml(_run, new DateOnly(2026, 12, 24), _zone);
         var runner = new FakeProcessRunner().Returns(Query, 0, xml).Returns(Delete, 1, error: "denied");
         var scheduler = new WindowsTaskScheduler(runner, new FakeFileSystemAdapter(), _host);
 
@@ -290,9 +327,9 @@ public class WindowsTaskSchedulerTests
         Assert.IsTrue(result.IsFailure);
     }
 
-    private static string TaskXml(string? settings, string exec) =>
+    private static string TaskXml(string? settings, string exec, string start = "2026-12-24T07:30:00") =>
         "<Task xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">" +
-        "<Triggers><CalendarTrigger><StartBoundary>2026-12-24T07:30:00</StartBoundary></CalendarTrigger></Triggers>" +
+        $"<Triggers><CalendarTrigger><StartBoundary>{start}</StartBoundary></CalendarTrigger></Triggers>" +
         (settings is null ? string.Empty : $"<Settings>{settings}</Settings>") +
         $"<Actions><Exec>{exec}</Exec></Actions></Task>";
 }

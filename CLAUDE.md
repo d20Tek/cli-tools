@@ -73,7 +73,8 @@ and appends a `SnapshotRuns` record (`AddSnapshotCommand`, `AppDbSnapshotOperati
 Package totals come from `totalDownloads`, never from summing versions, because unlisted versions are left out.
 
 Schedule: `schedule install|status|remove` (`Features/Schedule`) go through `ISnapshotScheduler`, picked by OS in
-`SnapshotScheduler.Create`: `WindowsTaskScheduler` (`schtasks` with task XML, run via `conhost.exe --headless`),
+`SnapshotScheduler.Create`: `WindowsTaskScheduler` (`schtasks` with task XML, run via `conhost.exe --headless`;
+the start time carries the local UTC offset, because some Windows builds read one without an offset as UTC),
 `SystemdScheduler` (user units), and `CronScheduler` (prints a crontab line; never edits the crontab). They run
 external commands through `IProcessRunner`, which tests replace with `FakeProcessRunner`; command tests use
 `FakeSnapshotScheduler` and a test `ScheduleHost`. Never run `schedule install` from tests or a build folder

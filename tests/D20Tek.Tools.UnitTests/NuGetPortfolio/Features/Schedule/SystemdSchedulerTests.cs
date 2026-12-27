@@ -9,7 +9,8 @@ public class SystemdSchedulerTests
     private const string Systemctl = "systemctl --user";
     private const string ProgramPath = "/home/me/.dotnet/tools/nu-port";
     private static readonly ScheduledRun _run = new(ProgramPath, new(12, 10), null, null);
-    private static readonly ScheduleHost _host = new(ProgramPath, "/home/me/.config", "/tmp", null, null, null);
+    private static readonly ScheduleHost _host =
+        new(ProgramPath, "/home/me/.config", "/tmp", null, null, null, TimeZoneInfo.Utc);
     private static readonly string _folder = Path.Combine("/home/me/.config", "systemd", "user");
     private static readonly string _service = Path.Combine(_folder, "nu-port-snapshot.service");
     private static readonly string _timer = Path.Combine(_folder, "nu-port-snapshot.timer");

@@ -1,11 +1,9 @@
 ﻿using D20Tek.NuGet.Portfolio.Domain;
-using D20Tek.Spectre.Console.Extensions.Controls;
 
 namespace D20Tek.NuGet.Portfolio.Features.Helpers;
 
 internal sealed class DownloadsTableBuilder
 {
-    private static readonly int[] _columnWidths = [5, 50, 25];
     private readonly Table _table;
 
     private DownloadsTableBuilder() =>
@@ -15,9 +13,9 @@ internal sealed class DownloadsTableBuilder
 
     public DownloadsTableBuilder WithHeader() =>
         _table.AddColumns(
-                new TableColumn("Id").Centered().Width(5),
-                new TableColumn("Package Id").Width(50),
-                new TableColumn("Downloads").RightAligned().Width(25))
+                new TableColumn("Id").Centered(),
+                new TableColumn("Package Id"),
+                new TableColumn("Downloads").RightAligned())
               .Pipe(_ => this);
 
     public DownloadsTableBuilder WithRows(PackageSnapshotEntity[] snapshots) =>
@@ -28,14 +26,17 @@ internal sealed class DownloadsTableBuilder
                                     p => _table.AddRow(
                                             p.TrackedPackageId.ToString(),
                                             p.TrackedPackage.PackageId,
-                                            p.Downloads.ToString()))))
+                                            p.Downloads.ToString("N0")))))
                    .Pipe(_ => this);
 
-    public DownloadsTableBuilder WithTotals(PackageSnapshotEntity[] snapshots) =>
-        snapshots.ToIdentity()
-                 .Iter(_ => _table.AddSeparatorRow(_columnWidths))
-                 .Iter(s => _table.AddRow("[grey]-[/]", "[grey]Total[/]", $"[grey]{SumLatestDownloads(s)}[/]"))
-                 .Pipe(_ => this);
+    // totals go in the footer so the table draws the dividing line at whatever width it ends up.
+    public DownloadsTableBuilder WithTotals(PackageSnapshotEntity[] snapshots)
+    {
+        string[] footers = ["-", "Total", $"{SumLatestDownloads(snapshots):N0}"];
+        _table.ShowFooters();
+        _table.Columns.Zip(footers).ForEach(c => c.First.Footer = new Markup($"[grey]{c.Second}[/]"));
+        return this;
+    }
 
     private static long SumLatestDownloads(PackageSnapshotEntity[] snapshots) =>
         snapshots.GroupBy(s => s.TrackedPackage.PackageId, StringComparer.OrdinalIgnoreCase)

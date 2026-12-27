@@ -8,7 +8,13 @@ namespace D20Tek.Tools.UnitTests.NuGetPortfolio.Fakes;
 internal static class CommandAppContextFactory
 {
     public static readonly ScheduleHost TestHost =
-        new(Path.Combine(Path.GetTempPath(), "nu-port-tool", "nu-port.exe"), "config", "temp", null, null, null);
+        new(Path.Combine(Path.GetTempPath(), "nu-port-tool", "nu-port.exe"),
+            "config",
+            "temp",
+            null,
+            null,
+            null,
+            TimeZoneInfo.Utc);
 
     public static CommandAppTestContext CreateWithMemoryDb(
         AppDbContext? dbContext = null,

@@ -9,7 +9,8 @@ internal sealed record ScheduleHost(
     string TempFolder,
     string? Database,
     string? UserDatabase,
-    string? DotNetRoot)
+    string? DotNetRoot,
+    TimeZoneInfo TimeZone)
 {
     [ExcludeFromCodeCoverage]
     public static ScheduleHost Current() =>
@@ -20,5 +21,6 @@ internal sealed record ScheduleHost(
             Path.GetTempPath(),
             Environment.GetEnvironmentVariable(DatabaseLocation.OverrideVariable),
             Environment.GetEnvironmentVariable(DatabaseLocation.OverrideVariable, EnvironmentVariableTarget.User),
-            Environment.GetEnvironmentVariable("DOTNET_ROOT"));
+            Environment.GetEnvironmentVariable("DOTNET_ROOT"),
+            TimeZoneInfo.Local);
 }

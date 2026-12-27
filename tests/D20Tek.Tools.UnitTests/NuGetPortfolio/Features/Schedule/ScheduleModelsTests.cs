@@ -1,5 +1,6 @@
 using D20Tek.NuGet.Portfolio.Abstractions;
 using D20Tek.NuGet.Portfolio.Features.Schedule;
+using D20Tek.Tools.UnitTests.NuGetPortfolio.Fakes;
 using System.Globalization;
 
 namespace D20Tek.Tools.UnitTests.NuGetPortfolio.Features.Schedule;
@@ -112,7 +113,7 @@ public class ScheduleModelsTests
     public void ScheduleHost_ConstructorWithAndEquality_Work()
     {
         // arrange
-        var host = new ScheduleHost("/tools/nu-port", "/config", "/tmp", "db", "user-db", "/dotnet");
+        var host = new ScheduleHost("/tools/nu-port", "/config", "/tmp", "db", "user-db", "/dotnet", TimeZoneInfo.Utc);
 
         // act
         var changed = host with
@@ -122,7 +123,8 @@ public class ScheduleModelsTests
             TempFolder = "t",
             Database = null,
             UserDatabase = null,
-            DotNetRoot = null
+            DotNetRoot = null,
+            TimeZone = TestTimeZones.Pacific
         };
 
         // assert
@@ -132,7 +134,8 @@ public class ScheduleModelsTests
         Assert.AreEqual("db", host.Database);
         Assert.AreEqual("user-db", host.UserDatabase);
         Assert.AreEqual("/dotnet", host.DotNetRoot);
-        Assert.AreEqual(new ScheduleHost(null, "c", "t", null, null, null), changed);
+        Assert.AreSame(TimeZoneInfo.Utc, host.TimeZone);
+        Assert.AreEqual(new ScheduleHost(null, "c", "t", null, null, null, TestTimeZones.Pacific), changed);
         Assert.AreNotEqual(host, changed);
     }
 

@@ -121,7 +121,7 @@ separate histories.
 
 | Platform | What `schedule install` does |
 |---|---|
-| Windows | Adds the Task Scheduler task "nu-port daily snapshot". It runs without opening a window, runs a missed start when the PC wakes, runs on battery, and waits for a network connection. |
+| Windows | Adds the Task Scheduler task "nu-port daily snapshot". It runs without opening a window, runs a missed start when the PC wakes, runs on battery, and waits for a network connection. The task keeps the same UTC time all year, so when daylight saving time starts or ends it runs an hour earlier or later by the clock; run `schedule install` again to move it back. |
 | Linux | Adds the systemd user units `nu-port-snapshot.service` and `.timer` in `~/.config/systemd/user` and enables the timer. A missed start runs after the next boot. User timers only run while you're logged in unless you run `loginctl enable-linger`. |
 | macOS | Prints a `crontab` line to add with `crontab -e`; nu-port doesn't edit your crontab. `schedule status` finds the line, and `schedule remove` tells you which line to delete. cron skips runs while the Mac is asleep. |
 

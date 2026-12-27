@@ -24,7 +24,8 @@ internal sealed class WindowsTaskScheduler(IProcessRunner runner, IFileSystemAda
         Try.Run(() =>
         {
             var path = Path.Combine(_host.TempFolder, $"nu-port-task-{Guid.NewGuid():N}.xml");
-            _files.WriteAllText(path, BuildTaskXml(run, DateOnly.FromDateTime(DateTime.Now)));
+            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, _host.TimeZone));
+            _files.WriteAllText(path, BuildTaskXml(run, today, _host.TimeZone));
             try
             {
                 return _runner.RunTool(SchTasks, "/Create", "/TN", TaskName, "/XML", path, "/F")
@@ -42,7 +43,7 @@ internal sealed class WindowsTaskScheduler(IProcessRunner runner, IFileSystemAda
     public Result<Optional<ScheduleInfo>> GetSchedule() =>
         Try.Run<ProcessResult>(() => _runner.Run(SchTasks, ["/Query", "/TN", TaskName, "/XML"]))
            .Bind(r => r.ExitCode == 0
-                ? ParseTaskXml(r.Output).Map(Optional<ScheduleInfo>.Some)
+                ? ParseTaskXml(r.Output, _host.TimeZone, DateTime.UtcNow).Map(Optional<ScheduleInfo>.Some)
                 : Optional<ScheduleInfo>.None());
 
     public Result<ScheduleRemoval> Remove() =>
@@ -50,7 +51,7 @@ internal sealed class WindowsTaskScheduler(IProcessRunner runner, IFileSystemAda
             _ => _runner.RunTool(SchTasks, "/Delete", "/TN", TaskName, "/F").Map(_ => ScheduleRemoval.Removed),
             () => ScheduleRemoval.NotInstalled));
 
-    internal static string BuildTaskXml(ScheduledRun run, DateOnly startDate) =>
+    internal static string BuildTaskXml(ScheduledRun run, DateOnly startDate, TimeZoneInfo zone) =>
         // no XML declaration: schtasks rejects one that names UTF-8, and the adapter writes UTF-8.
         new XDocument(
             new XElement(_ns + "Task",
@@ -60,7 +61,7 @@ internal sealed class WindowsTaskScheduler(IProcessRunner runner, IFileSystemAda
                     new XElement(_ns + "URI", $"\\{TaskName}")),
                 new XElement(_ns + "Triggers",
                     new XElement(_ns + "CalendarTrigger",
-                        new XElement(_ns + "StartBoundary", StartBoundary(startDate, run.Time)),
+                        new XElement(_ns + "StartBoundary", StartBoundary(startDate, run.Time, zone)),
                         new XElement(_ns + "Enabled", "true"),
                         new XElement(_ns + "ScheduleByDay", new XElement(_ns + "DaysInterval", "1")))),
                 new XElement(_ns + "Principals",
@@ -82,7 +83,7 @@ internal sealed class WindowsTaskScheduler(IProcessRunner runner, IFileSystemAda
                         new XElement(_ns + "Command", "conhost.exe"),
                         new XElement(_ns + "Arguments", Headless + run.CommandLine))))).ToString();
 
-    internal static Result<ScheduleInfo> ParseTaskXml(string xml) =>
+    internal static Result<ScheduleInfo> ParseTaskXml(string xml, TimeZoneInfo zone, DateTime utcNow) =>
         Try.Run<ScheduleInfo>(() =>
         {
             var task = XDocument.Parse(xml).Root!;
@@ -92,7 +93,7 @@ internal sealed class WindowsTaskScheduler(IProcessRunner runner, IFileSystemAda
             var enabled = task.Element(_ns + "Settings")?.Element(_ns + "Enabled")?.Value != "false";
 
             return new ScheduleInfo(
-                TimeOnly.FromDateTime(DateTime.Parse(start, CultureInfo.InvariantCulture)),
+                ReadStartTime(start, zone, utcNow),
                 arguments.StartsWith(Headless, StringComparison.Ordinal)
                     ? arguments[Headless.Length..]
                     : $"{command} {arguments}".Trim(),
@@ -101,8 +102,23 @@ internal sealed class WindowsTaskScheduler(IProcessRunner runner, IFileSystemAda
         })
         .Match(Result<ScheduleInfo>.Success, _ => Result<ScheduleInfo>.Failure(Errors.ScheduleDefinitionUnreadable));
 
-    private static string StartBoundary(DateOnly date, TimeOnly time) =>
-        date.ToDateTime(time).ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture);
+    // the offset is required: some Windows builds read a start time without one as UTC, not local time.
+    // A task with an offset keeps the same UTC time all year, so its clock time moves when daylight saving changes.
+    private static string StartBoundary(DateOnly date, TimeOnly time, TimeZoneInfo zone) =>
+        new DateTimeOffset(date.ToDateTime(time), zone.GetUtcOffset(date.ToDateTime(time)))
+            .ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
+
+    // a start time with an offset is shown as today's local clock time; one without is local already.
+    private static TimeOnly ReadStartTime(string start, TimeZoneInfo zone, DateTime utcNow)
+    {
+        if (!HasOffset(start)) return TimeOnly.FromDateTime(DateTime.Parse(start, CultureInfo.InvariantCulture));
+
+        var utcTime = TimeOnly.FromDateTime(DateTimeOffset.Parse(start, CultureInfo.InvariantCulture).UtcDateTime);
+        var todaysRun = DateOnly.FromDateTime(utcNow).ToDateTime(utcTime);
+        return TimeOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(todaysRun, zone));
+    }
+
+    private static bool HasOffset(string start) => start.AsSpan(start.IndexOf('T') + 1).IndexOfAny("Z+-") >= 0;
 
     private IReadOnlyList<string> Notes(ScheduledRun run) =>
         run.Database is { } database && !string.Equals(database, _host.UserDatabase, StringComparison.OrdinalIgnoreCase)

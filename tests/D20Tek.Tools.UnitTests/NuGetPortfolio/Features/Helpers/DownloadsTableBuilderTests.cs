@@ -30,6 +30,31 @@ public class DownloadsTableBuilderTests
     }
 
     [TestMethod]
+    public void Build_WithLongIdsAndLargeCounts_FitsEightyColumnsWithSeparators()
+    {
+        // arrange
+        var console = new TestConsole();
+        console.Profile.Width = 80;
+        var pkg1 = TestPackage.Create("D20Tek.Spectre.Console.Extensions.MoreContainers", 1);
+        var pkg2 = TestPackage.Create("D20Tek.Spectre.Console.Extensions.Configuration", 1);
+        PackageSnapshotEntity[] snapshots =
+            [PackageSnapshotEntity.Create(4_700, pkg1), PackageSnapshotEntity.Create(223_668, pkg2)];
+
+        // act
+        var table = DownloadsTableBuilder.Create().WithHeader().WithRows(snapshots).WithTotals(snapshots).Build();
+
+        // assert
+        console.Write(table);
+        var lines = console.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Contains("D20Tek.Spectre.Console.Extensions.MoreContainers", console.Output);
+        Assert.Contains("D20Tek.Spectre.Console.Extensions.Configuration", console.Output);
+        Assert.Contains(4_700.ToString("N0"), console.Output);
+        Assert.Contains(228_368.ToString("N0"), console.Output);
+        Assert.HasCount(8, lines);
+        Assert.IsTrue(lines.All(l => l.TrimEnd().Length <= 80));
+    }
+
+    [TestMethod]
     public void Build_WithNoRows_ShouldRenderEmptyMessage()
     {
         // arrange
@@ -82,6 +107,7 @@ public class DownloadsTableBuilderTests
 
         // assert
         console.Write(table);
+        Assert.Contains("Total", console.Output);
         Assert.Contains("180", console.Output);
         Assert.DoesNotContain("440", console.Output);
     }

@@ -1,6 +1,6 @@
 # NuPort (`nu-port`) - Completion Plan
 
-> Status: In progress - slices 1 through 9 built; slice 9 waits on two days of scheduled Windows runs
+> Status: Done - slices 1 through 9 built and checked; the scheduled Windows task ran on 2026-12-25, 26, and 27
 > Date: 2026-12-23
 > Project: `src/D20Tek.NuGet.Portfolio`
 > Builds on: `src/D20Tek.NuGet.Portfolio/remaining-tasks.md` (mapped in section 7; the file was removed in slice 8)
@@ -384,7 +384,7 @@ is about 20 MB because it carries SQLite native libraries for every platform.
 - [x] macOS: no automatic install; `schedule install` prints the `crontab` line to add by hand
 - [x] Platform-specific code behind one interface, so the commands are tested with a fake scheduler
 - [x] README section for each platform
-- [ ] The installed Windows task saves snapshots on two days in a row
+- [x] The installed Windows task saves snapshots on two days in a row
 
 **Done when:** on Windows, `schedule install` creates a task that has saved snapshots on two days in a row
 with nobody running nu-port, `schedule status` reports its last and next run, and `schedule remove` deletes
@@ -400,6 +400,12 @@ commands go through `IProcessRunner`, and only the real `ProcessRunner` is exclu
   instead: `systemd-analyze --user verify` passes on systemd 257, and `systemd-analyze calendar` accepts the
   timer. A timer firing under a live user session has not been tested.
 - Install, status, and remove were run against the real Task Scheduler before the tests were written.
+- The task saved all 52 packages on its own on 2026-12-25, 26, and 27, but at 04:10 instead of 12:10. On this
+  machine (Windows build 26300), Task Scheduler reads a start time without an offset as UTC, even one made with
+  `schtasks /SC DAILY /ST`. The task XML now writes the local offset (`2026-12-27T12:10:00-08:00`), which Task
+  Scheduler stores as UTC, and status shows that UTC time as today's local clock time. A task with an offset
+  keeps the same UTC time all year, so its clock time moves an hour when daylight saving starts or ends. Every
+  day still covers 24 hours, and `schedule install` moves it back. After reinstalling, the next run is 12:10.
 
 ## 5. Daily schedule
 

@@ -128,7 +128,7 @@ public class CronSchedulerTests
     public void SnapshotScheduler_Create_PicksSchedulerForPlatform(int platform, Type expected)
     {
         // arrange
-        var host = new ScheduleHost(ProgramPath, "/config", "/tmp", null, null, null);
+        var host = new ScheduleHost(ProgramPath, "/config", "/tmp", null, null, null, TimeZoneInfo.Utc);
         var runner = new FakeProcessRunner();
 
         // act
