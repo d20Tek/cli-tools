@@ -18,9 +18,9 @@ public class AddSnapshotCommandTests
                 CollectionEntity.Create("Test-Collection-2").GetValue(),
             ],
             [
-                TrackedPackageEntity.Create("Test.Package.1", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.2", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.3", 2).GetValue(),
+                TestPackage.Create("Test.Package.1", 1),
+                TestPackage.Create("Test.Package.2", 1),
+                TestPackage.Create("Test.Package.3", 2),
             ]);
         var context = CommandAppContextFactory.CreateWithMemoryDb(db);
 
@@ -71,15 +71,15 @@ public class AddSnapshotCommandTests
     public async Task ExecuteAsync_WithExistingSnapshot_ShouldSaveSnapshot()
     {
         // arrange
-        var pkg = TrackedPackageEntity.Create("Test.Package.3", 2).GetValue();
+        var pkg = TestPackage.Create("Test.Package.3", 2);
         var db = InMemoryDbContext.InitializeDatabase(
             [
                 CollectionEntity.Create("Test-Collection-1").GetValue(),
                 CollectionEntity.Create("Test-Collection-2").GetValue(),
             ],
             [
-                TrackedPackageEntity.Create("Test.Package.1", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.2", 1).GetValue(),
+                TestPackage.Create("Test.Package.1", 1),
+                TestPackage.Create("Test.Package.2", 1),
                 pkg,
             ],
             [
@@ -112,9 +112,9 @@ public class AddSnapshotCommandTests
                 CollectionEntity.Create("Test-Collection-1").GetValue(),
             ],
             [
-                TrackedPackageEntity.Create("Test.Package.1", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.2", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.3", 1).GetValue(),
+                TestPackage.Create("Test.Package.1", 1),
+                TestPackage.Create("Test.Package.2", 1),
+                TestPackage.Create("Test.Package.3", 1),
             ]);
         var context = CommandAppContextFactory.CreateWithMemoryDb(db);
 
@@ -140,9 +140,9 @@ public class AddSnapshotCommandTests
                 CollectionEntity.Create("Test-Collection-1").GetValue(),
             ],
             [
-                TrackedPackageEntity.Create("Test.Package.1", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.2", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.3", 1).GetValue(),
+                TestPackage.Create("Test.Package.1", 1),
+                TestPackage.Create("Test.Package.2", 1),
+                TestPackage.Create("Test.Package.3", 1),
             ]);
         var context = CommandAppContextFactory.CreateWithMemoryDb(db);
 
@@ -157,5 +157,126 @@ public class AddSnapshotCommandTests
         Assert.Contains("Error:", result.Output);
         Assert.Contains("Package with id=Test.Package.1 not found", result.Output);
         Assert.AreEqual(0, db.PackageSnapshots.Count());
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_RunTwiceOnSameDay_ShouldKeepOneRowPerPackage()
+    {
+        // arrange
+        var db = InMemoryDbContext.InitializeDatabase(
+            [
+                CollectionEntity.Create("Test-Collection-1").GetValue(),
+            ],
+            [
+                TestPackage.Create("Test.Package.1", 1),
+                TestPackage.Create("Test.Package.2", 1),
+            ]);
+        var firstRun = CommandAppContextFactory.CreateWithMemoryDb(db);
+        firstRun.Registrar.RegisterInstance(
+            typeof(INuGetSearchClient),
+            new MappedNuGetSearchClient(new() { ["Test.Package.1"] = 10, ["Test.Package.2"] = 20 }));
+        await firstRun.RunAsync(["snapshot", "add", "--collection-id", "1"]);
+
+        var secondRun = CommandAppContextFactory.CreateWithMemoryDb(db);
+        secondRun.Registrar.RegisterInstance(
+            typeof(INuGetSearchClient),
+            new MappedNuGetSearchClient(new() { ["Test.Package.1"] = 11, ["Test.Package.2"] = 22 }));
+
+        // act
+        var result = await secondRun.RunAsync(["snapshot", "add", "--collection-id", "1"]);
+
+        // assert
+        Assert.AreEqual(Globals.S_OK, result.ExitCode);
+        Assert.AreEqual(2, db.PackageSnapshots.Count());
+        Assert.AreEqual(11, db.PackageSnapshots.Single(x => x.TrackedPackageId == 1).Downloads);
+        Assert.AreEqual(22, db.PackageSnapshots.Single(x => x.TrackedPackageId == 2).Downloads);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ForSecondCollectionOnSameDay_ShouldNotChangeFirstCollection()
+    {
+        // arrange
+        var pkg1 = TestPackage.Create("Test.Package.1", 1);
+        var pkg2 = TestPackage.Create("Test.Package.2", 1);
+        var db = InMemoryDbContext.InitializeDatabase(
+            [
+                CollectionEntity.Create("Test-Collection-1").GetValue(),
+                CollectionEntity.Create("Test-Collection-2").GetValue(),
+            ],
+            [
+                pkg1,
+                pkg2,
+                TestPackage.Create("Test.Package.3", 2),
+            ],
+            [
+                PackageSnapshotEntity.Create(10, pkg1),
+                PackageSnapshotEntity.Create(20, pkg2),
+            ]);
+        var context = CommandAppContextFactory.CreateWithMemoryDb(db);
+        context.Registrar.RegisterInstance(typeof(INuGetSearchClient), new FakeNuGetSearchClient(42));
+
+        // act
+        var result = await context.RunAsync(["snapshot", "add", "--collection-id", "2"]);
+
+        // assert
+        Assert.AreEqual(Globals.S_OK, result.ExitCode);
+        Assert.AreEqual(3, db.PackageSnapshots.Count());
+        Assert.AreEqual(10, db.PackageSnapshots.Single(x => x.TrackedPackageId == 1).Downloads);
+        Assert.AreEqual(20, db.PackageSnapshots.Single(x => x.TrackedPackageId == 2).Downloads);
+        Assert.AreEqual(42, db.PackageSnapshots.Single(x => x.TrackedPackageId == 3).Downloads);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_WithZeroDownloads_ShouldSaveSnapshot()
+    {
+        // arrange
+        var db = InMemoryDbContext.InitializeDatabase(
+            [
+                CollectionEntity.Create("Test-Collection-1").GetValue(),
+            ],
+            [
+                TestPackage.Create("Test.Package.1", 1),
+            ]);
+        var context = CommandAppContextFactory.CreateWithMemoryDb(db);
+        context.Registrar.RegisterInstance(typeof(INuGetSearchClient), new FakeNuGetSearchClient(0));
+
+        // act
+        var result = await context.RunAsync(["snapshot", "add", "--collection-id", "1"]);
+
+        // assert
+        Assert.AreEqual(Globals.S_OK, result.ExitCode);
+        Assert.AreEqual(0, db.PackageSnapshots.Single(x => x.TrackedPackageId == 1).Downloads);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_WithOneFailedLookup_ShouldSaveOthersAndReturnPartial()
+    {
+        // arrange
+        var db = InMemoryDbContext.InitializeDatabase(
+            [
+                CollectionEntity.Create("Test-Collection-1").GetValue(),
+            ],
+            [
+                TestPackage.Create("Test.Package.1", 1),
+                TestPackage.Create("Test.Package.2", 1),
+                TestPackage.Create("Test.Package.3", 1),
+            ]);
+        var context = CommandAppContextFactory.CreateWithMemoryDb(db);
+        context.Registrar.RegisterInstance(
+            typeof(INuGetSearchClient),
+            new MappedNuGetSearchClient(new() { ["Test.Package.1"] = 10, ["Test.Package.3"] = 30 }));
+
+        // act
+        var result = await context.RunAsync(["snapshot", "add", "--collection-id", "1"]);
+
+        // assert
+        Assert.AreEqual(Globals.S_PARTIAL, result.ExitCode);
+        Assert.Contains("Error:", result.Output);
+        Assert.Contains("Package with id=Test.Package.2 not found", result.Output);
+        Assert.Contains("Warning:", result.Output);
+        Assert.Contains("1 package failed", result.Output);
+        Assert.AreEqual(2, db.PackageSnapshots.Count());
+        Assert.AreEqual(10, db.PackageSnapshots.Single(x => x.TrackedPackageId == 1).Downloads);
+        Assert.AreEqual(30, db.PackageSnapshots.Single(x => x.TrackedPackageId == 3).Downloads);
     }
 }

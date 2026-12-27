@@ -8,7 +8,7 @@ public sealed class CollectionEntity : IEntity
 
     public string Name { get; private set; }
 
-    public List<TrackedPackageEntity> TrackedPackages { get; set; } = [];
+    public List<CollectionPackageEntity> Packages { get; private set; } = [];
 
     private CollectionEntity(int id, string name)
     {

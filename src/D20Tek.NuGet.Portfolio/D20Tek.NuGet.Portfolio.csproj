@@ -4,14 +4,17 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>nu-port</AssemblyName>
-    <PackAsTool>false</PackAsTool>
-    <IsPackable>false</IsPackable>
+    <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
+    <Title>nu-port Cli Tool</Title>
+    <Description>A command-line tool that tracks the download history of your NuGet packages. Saves daily snapshots from nuget.org, then shows gains, trends, and downloads by version in a dashboard, and exports the history to CSV or JSON.</Description>
+    <PackageProjectUrl>https://github.com/d20Tek/cli-tools/tree/main/src/D20Tek.NuGet.Portfolio</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/d20Tek/cli-tools/tree/main/src/D20Tek.NuGet.Portfolio</RepositoryUrl>
+    <PackageTags>nuget; downloads; package statistics; portfolio; dashboard</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="D20Tek.Functional" />
     <PackageReference Include="D20Tek.Spectre.Console.Extensions" />
-    <PackageReference Include="HtmlAgilityPack" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Tools">
@@ -20,6 +23,12 @@
     </PackageReference>
     <PackageReference Include="Microsoft.Extensions.Http" />
     <PackageReference Include="Microsoft.Extensions.Logging.Console" />
+  </ItemGroup>
+
+  <!-- Pack this project's README instead of the root README linked in by Directory.Build.props -->
+  <ItemGroup>
+    <None Remove="$(MSBuildThisFileDirectory)..\..\README.md" />
+    <None Update="README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
   <ItemGroup>

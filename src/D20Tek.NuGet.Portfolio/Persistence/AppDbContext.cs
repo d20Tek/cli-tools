@@ -16,9 +16,18 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ILogg
 
     public DbSet<PackageSnapshotEntity> PackageSnapshots { get; set; }
 
+    public DbSet<CollectionPackageEntity> CollectionPackages { get; set; }
+
+    public DbSet<PackageVersionSnapshotEntity> PackageVersionSnapshots { get; set; }
+
+    public DbSet<SnapshotRunEntity> SnapshotRuns { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfiguration(new CollectionConfiguration())
                     .ApplyConfiguration(new TrackedPackageConfiguration())
+                    .ApplyConfiguration(new CollectionPackageConfiguration())
+                    .ApplyConfiguration(new PackageVersionSnapshotConfiguration())
+                    .ApplyConfiguration(new SnapshotRunConfiguration())
                     .ApplyConfiguration(new PackageSnapshotConfiguration());
 
     internal void ApplyMigrations()

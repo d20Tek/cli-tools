@@ -2,6 +2,8 @@ namespace D20Tek.Tools.Common.Services;
 
 public class FileSystemAdapter : IFileSystemAdapter
 {
+    public void DeleteFile(string path) => File.Delete(path);
+
     public bool EnsureFolderExists(string path)
     {
         if (Directory.Exists(path)) return true;

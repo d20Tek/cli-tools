@@ -1,35 +1,102 @@
-﻿using D20Tek.NuGet.Portfolio.Abstractions;
+using D20Tek.NuGet.Portfolio.Abstractions;
 using D20Tek.NuGet.Portfolio.Domain;
 
 namespace D20Tek.NuGet.Portfolio.Features.Helpers;
 
 internal static class DownloadsHelper
 {
-    public static async Task<Result<PackageSnapshotEntity[]>> RetrieveDownloadSnapshots(
+    private const string ErrorLabel = "[red]Error:[/]";
+    private const string WarningLabel = "[yellow]Warning:[/]";
+    private const string SuccessLabel = "[green]Success:[/]";
+
+    public static async Task<Result<DownloadResults>> RetrieveDownloadSnapshots(
         this INuGetSearchClient client,
         TrackedPackageEntity[] packages)
     {
-        List<PackageSnapshotEntity> result = [];
+        var ownerResults = await client.GetOwnerPackages(packages);
+        List<PackageSnapshotEntity> succeeded = [];
+        List<Error> failed = [];
+        Dictionary<TrackedPackageEntity, VersionDownloads[]> versions = [];
         foreach (var package in packages)
         {
-            var downloads = await client.GetTotalDownloadsAsync(package.PackageId);
-            if (downloads.IsFailure) return downloads.MapErrors<PackageSnapshotEntity[]>();
+            var downloads = ownerResults.TryGetValue(package.PackageId, out var found)
+                ? found
+                : await client.GetPackageAsync(package.PackageId);
+            if (downloads.IsFailure)
+            {
+                failed.AddRange(downloads.GetErrors());
+                continue;
+            }
 
-            result.Add(PackageSnapshotEntity.Create(downloads.GetValue(), package));
+            succeeded.Add(PackageSnapshotEntity.Create(downloads.GetValue().Total, package));
+            versions[package] = downloads.GetValue().Versions;
         }
 
-        return result.ToArray();
+        return new DownloadResults([.. succeeded], [.. failed]) { Versions = versions };
     }
 
-    public static Task RenderDownloadSnapshots(this IAnsiConsole console, PackageSnapshotEntity[] snapshots)
+    // one query per owner; packages missing from their owner's results fall back to a single lookup.
+    private static async Task<Dictionary<string, NuGetPackageDownloads>> GetOwnerPackages(
+        this INuGetSearchClient client,
+        TrackedPackageEntity[] packages)
     {
+        var results = new Dictionary<string, NuGetPackageDownloads>(StringComparer.OrdinalIgnoreCase);
+        var owners = packages.Select(p => p.Owner).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase);
+        foreach (var owner in owners)
+        {
+            var ownerPackages = await client.GetByOwnerAsync(owner);
+            ownerPackages.Iter(found => found.ForEach(p => results.TryAdd(p.PackageId, p)));
+        }
+
+        return results;
+    }
+
+    public static async Task<int> RenderDownloadResultsAsync(
+        this Task<Result<DownloadResults>> result,
+        IAnsiConsole console,
+        Func<DownloadResults, string> successMessage,
+        bool quiet = false) =>
+        (await result).Match(
+            r => console.RenderDownloadResults(r, successMessage, quiet),
+            e => console.RenderErrors(e));
+
+    // quiet output is for unattended runs: only errors and the partial-failure warning are printed.
+    private static int RenderDownloadResults(
+        this IAnsiConsole console,
+        DownloadResults results,
+        Func<DownloadResults, string> successMessage,
+        bool quiet)
+    {
+        if (results.AllFailed) return console.RenderErrors(results.Failed);
+
+        if (!quiet) console.RenderDownloadSnapshots(results.Succeeded);
+        console.RenderErrors(results.Failed);
+        if (results.HasFailures)
+            return console.RenderLine(WarningLabel, PartialMessage(results, successMessage), Globals.S_PARTIAL);
+
+        return quiet ? Globals.S_OK : console.RenderLine(SuccessLabel, successMessage(results), Globals.S_OK);
+    }
+
+    private static void RenderDownloadSnapshots(this IAnsiConsole console, PackageSnapshotEntity[] snapshots) =>
         console.RenderTableWithTitle(
             "Collection package downloads",
             DownloadsTableBuilder.Create()
-                                .WithHeader()
-                                .WithRows(snapshots)
-                                .WithTotals(snapshots)
-                                .Build());
-        return Task.CompletedTask;
-    }
+                                 .WithHeader()
+                                 .WithRows(snapshots)
+                                 .WithTotals(snapshots)
+                                 .Build());
+
+    private static int RenderErrors(this IAnsiConsole console, Error[] errors) =>
+        console.ToIdentity()
+               .Iter(c => errors.ForEach(e => c.MarkupLine($"{ErrorLabel} {Markup.Escape(e.Message)}")))
+               .Pipe(_ => Globals.E_FAIL);
+
+    private static int RenderLine(this IAnsiConsole console, string label, string message, int code) =>
+        console.ToIdentity().Iter(c => c.MarkupLine($"{label} {Markup.Escape(message)}")).Pipe(_ => code);
+
+    private static string PartialMessage(
+        DownloadResults results,
+        Func<DownloadResults, string> successMessage) =>
+        $"{successMessage(results)} {results.Failed.Length} " +
+        $"{(results.Failed.Length == 1 ? "package" : "packages")} failed.";
 }

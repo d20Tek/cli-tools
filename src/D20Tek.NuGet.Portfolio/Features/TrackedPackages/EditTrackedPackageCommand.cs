@@ -16,9 +16,9 @@ internal class EditTrackedPackageCommand(IAnsiConsole console, AppDbContext dbCo
         [Description("The tracked package's NuGet package id.")]
         public string PackageId { get; set; } = "";
 
-        [CommandOption("-c|--collection-id")]
-        [Description("The id of the collection this package belongs to.")]
-        public int CollectionId { get; set; }
+        [CommandOption("-o|--owner")]
+        [Description("The package's nuget.org owner. Only changed when this option is given.")]
+        public string? Owner { get; set; }
     }
 
     private readonly IAnsiConsole _console = console;
@@ -26,12 +26,14 @@ internal class EditTrackedPackageCommand(IAnsiConsole console, AppDbContext dbCo
 
     public override async Task<int> ExecuteAsync(CommandContext context, Request request, CancellationToken token)
     {
-        _console.CommandHeader().Render("Edit collection");
+        _console.CommandHeader().Render("Edit tracked package");
         return await GetEntity(request.Id)
             .Bind(entity => GetRequestInput(request, entity)
-                                .Pipe(input => entity.Update(input.PackageId, input.CollectionId)))
-            .BindAsync(EditEntity)
-            .RenderAsync(_console, s => $"Updated collection: '{s.PackageId}' [Id: {s.Id}].");
+                                .Pipe(input => EnsureNotTrackedByOther(input.PackageId, entity.Id))
+                                .Bind(packageId => entity.Update(packageId))
+                                .Bind(e => request.Owner is null ? e : e.SetOwner(request.Owner)))
+            .BindAsync(entity => _dbContext.TrackedPackages.UpdateEntity(entity, _dbContext))
+            .RenderAsync(_console, s => $"Updated tracked package: '{s.PackageId}' [Id: {s.Id}].");
     }
 
     private Request GetRequestInput(Request request, TrackedPackageEntity prevEntity) =>
@@ -40,18 +42,14 @@ internal class EditTrackedPackageCommand(IAnsiConsole console, AppDbContext dbCo
                    r.PackageId,
                    "Update NuGet package id:",
                    Globals.AppPrompt,
-                   prevEntity.PackageId))
-               .Iter(r => r.CollectionId = _console.PromptIfDefault(
-                   r.CollectionId,
-                   "Update its collection id:",
-                   Globals.AppPrompt,
-                   prevEntity.CollectionId));
+                   prevEntity.PackageId));
+
+    private Result<string> EnsureNotTrackedByOther(string packageId, int id) =>
+        _dbContext.IsPackageIdTrackedByOther(packageId, id)
+            ? Result<string>.Failure(Errors.PackageAlreadyTracked(packageId))
+            : packageId;
 
     private Result<TrackedPackageEntity> GetEntity(int id) =>
         _console.AskIfDefault(id, "Id of tracked package to edit:", Globals.AppPrompt)
                 .Pipe(i => _dbContext.TrackedPackages.GetEntityById(i));
-
-    private async Task<Result<TrackedPackageEntity>> EditEntity(TrackedPackageEntity entity) =>
-        await _dbContext.Collections.GetEntityById(entity.CollectionId)
-                                    .BindAsync(coll => _dbContext.TrackedPackages.UpdateEntity(entity, _dbContext));
 }

@@ -17,9 +17,9 @@ public class GetDownloadsAllPackagesCommandTests
                 CollectionEntity.Create("Test-Collection-1").GetValue(),
             ],
             [
-                TrackedPackageEntity.Create("Test.Package.1", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.2", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.3", 1).GetValue(),
+                TestPackage.Create("Test.Package.1", 1),
+                TestPackage.Create("Test.Package.2", 1),
+                TestPackage.Create("Test.Package.3", 1),
             ]);
         var context = CommandAppContextFactory.CreateWithMemoryDb(db);
 
@@ -67,9 +67,9 @@ public class GetDownloadsAllPackagesCommandTests
                 CollectionEntity.Create("Test-Collection-1").GetValue(),
             ],
             [
-                TrackedPackageEntity.Create("Test.Package.1", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.2", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.3", 1).GetValue(),
+                TestPackage.Create("Test.Package.1", 1),
+                TestPackage.Create("Test.Package.2", 1),
+                TestPackage.Create("Test.Package.3", 1),
             ]);
         var context = CommandAppContextFactory.CreateWithMemoryDb(db);
 
@@ -83,5 +83,32 @@ public class GetDownloadsAllPackagesCommandTests
         Assert.AreEqual(Globals.E_FAIL, result.ExitCode);
         Assert.Contains("Error:", result.Output);
         Assert.Contains("Package with id=Test.Package.1 not found", result.Output);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_WithOneFailedLookup_ShouldRenderOthersAndReturnPartial()
+    {
+        // arrange
+        var db = InMemoryDbContext.InitializeDatabase(
+            [
+                CollectionEntity.Create("Test-Collection-1").GetValue(),
+            ],
+            [
+                TestPackage.Create("Test.Package.1", 1),
+                TestPackage.Create("Test.Package.2", 1),
+            ]);
+        var context = CommandAppContextFactory.CreateWithMemoryDb(db);
+        context.Registrar.RegisterInstance(
+            typeof(INuGetSearchClient),
+            new MappedNuGetSearchClient(new() { ["Test.Package.2"] = 20 }));
+
+        // act
+        var result = await context.RunAsync(["get-current", "for-all"]);
+
+        // assert
+        Assert.AreEqual(Globals.S_PARTIAL, result.ExitCode);
+        Assert.Contains("Test.Package.2", result.Output);
+        Assert.Contains("Package with id=Test.Package.1 not found", result.Output);
+        Assert.Contains("Retrieved downloads for 1 tracked packages. 1 package failed.", result.Output);
     }
 }

@@ -12,7 +12,13 @@ internal sealed class TrackedPackageConfiguration : IEntityTypeConfiguration<Tra
         builder.Property(tp => tp.Id)
                .ValueGeneratedOnAdd();
 
-        builder.Property(tp => tp.PackageId).IsRequired().HasMaxLength(256);
+        builder.Property(tp => tp.PackageId).IsRequired().HasMaxLength(256).UseCollation("NOCASE");
+
+        builder.HasIndex(tp => tp.PackageId)
+               .IsUnique()
+               .HasDatabaseName("IX_TrackedPackage_PackageId");
+
+        builder.Property(tp => tp.Owner).HasMaxLength(64);
 
         builder.Property(tp => tp.DateAdded).IsRequired();
 

@@ -18,9 +18,9 @@ public class GetDownloadsByCollectionIdCommandTests
                 CollectionEntity.Create("Test-Collection-2").GetValue(),
             ],
             [
-                TrackedPackageEntity.Create("Test.Package.1", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.2", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.3", 2).GetValue(),
+                TestPackage.Create("Test.Package.1", 1),
+                TestPackage.Create("Test.Package.2", 1),
+                TestPackage.Create("Test.Package.3", 2),
             ]);
         var context = CommandAppContextFactory.CreateWithMemoryDb(db);
 
@@ -72,9 +72,9 @@ public class GetDownloadsByCollectionIdCommandTests
                 CollectionEntity.Create("Test-Collection-1").GetValue(),
             ],
             [
-                TrackedPackageEntity.Create("Test.Package.1", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.2", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.3", 1).GetValue(),
+                TestPackage.Create("Test.Package.1", 1),
+                TestPackage.Create("Test.Package.2", 1),
+                TestPackage.Create("Test.Package.3", 1),
             ]);
         var context = CommandAppContextFactory.CreateWithMemoryDb(db);
 
@@ -99,9 +99,9 @@ public class GetDownloadsByCollectionIdCommandTests
                 CollectionEntity.Create("Test-Collection-1").GetValue(),
             ],
             [
-                TrackedPackageEntity.Create("Test.Package.1", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.2", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.3", 1).GetValue(),
+                TestPackage.Create("Test.Package.1", 1),
+                TestPackage.Create("Test.Package.2", 1),
+                TestPackage.Create("Test.Package.3", 1),
             ]);
         var context = CommandAppContextFactory.CreateWithMemoryDb(db);
 
@@ -115,5 +115,32 @@ public class GetDownloadsByCollectionIdCommandTests
         Assert.AreEqual(Globals.E_FAIL, result.ExitCode);
         Assert.Contains("Error:", result.Output);
         Assert.Contains("Package with id=Test.Package.1 not found", result.Output);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_WithOneFailedLookup_ShouldRenderOthersAndReturnPartial()
+    {
+        // arrange
+        var db = InMemoryDbContext.InitializeDatabase(
+            [
+                CollectionEntity.Create("Test-Collection-1").GetValue(),
+            ],
+            [
+                TestPackage.Create("Test.Package.1", 1),
+                TestPackage.Create("Test.Package.2", 1),
+            ]);
+        var context = CommandAppContextFactory.CreateWithMemoryDb(db);
+        context.Registrar.RegisterInstance(
+            typeof(INuGetSearchClient),
+            new MappedNuGetSearchClient(new() { ["Test.Package.1"] = 10 }));
+
+        // act
+        var result = await context.RunAsync(["get-current", "for-coll", "--collection-id", "1"]);
+
+        // assert
+        Assert.AreEqual(Globals.S_PARTIAL, result.ExitCode);
+        Assert.Contains("Test.Package.1", result.Output);
+        Assert.Contains("Package with id=Test.Package.2 not found", result.Output);
+        Assert.Contains("Retrieved downloads for 1 tracked packages. 1 package failed.", result.Output);
     }
 }

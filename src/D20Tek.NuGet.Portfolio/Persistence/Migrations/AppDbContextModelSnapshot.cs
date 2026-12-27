@@ -15,7 +15,7 @@ namespace D20Tek.NuGet.Portfolio.Persistence.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "9.0.6");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
             modelBuilder.Entity("D20Tek.NuGet.Portfolio.Domain.CollectionEntity", b =>
                 {
@@ -31,6 +31,21 @@ namespace D20Tek.NuGet.Portfolio.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Collections");
+                });
+
+            modelBuilder.Entity("D20Tek.NuGet.Portfolio.Domain.CollectionPackageEntity", b =>
+                {
+                    b.Property<int>("CollectionId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TrackedPackageId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("CollectionId", "TrackedPackageId");
+
+                    b.HasIndex("TrackedPackageId");
+
+                    b.ToTable("CollectionPackages", (string)null);
                 });
 
             modelBuilder.Entity("D20Tek.NuGet.Portfolio.Domain.PackageSnapshotEntity", b =>
@@ -53,9 +68,75 @@ namespace D20Tek.NuGet.Portfolio.Persistence.Migrations
                     b.HasIndex("SnapshotDate")
                         .HasDatabaseName("IX_PackageSnapshot_SnapshotDate");
 
-                    b.HasIndex("TrackedPackageId");
+                    b.HasIndex("TrackedPackageId", "SnapshotDate")
+                        .IsUnique()
+                        .HasDatabaseName("IX_PackageSnapshot_TrackedPackageId_SnapshotDate");
 
                     b.ToTable("PackageSnapshots");
+                });
+
+            modelBuilder.Entity("D20Tek.NuGet.Portfolio.Domain.PackageVersionSnapshotEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("Downloads")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("SnapshotDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TrackedPackageId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TrackedPackageId", "Version", "SnapshotDate")
+                        .IsUnique()
+                        .HasDatabaseName("IX_PackageVersionSnapshot_TrackedPackageId_Version_SnapshotDate");
+
+                    b.ToTable("PackageVersionSnapshots", (string)null);
+                });
+
+            modelBuilder.Entity("D20Tek.NuGet.Portfolio.Domain.SnapshotRunEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Errors")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Failed")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Saved")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("VersionsChanged")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StartedAt")
+                        .HasDatabaseName("IX_SnapshotRun_StartedAt");
+
+                    b.ToTable("SnapshotRuns", (string)null);
                 });
 
             modelBuilder.Entity("D20Tek.NuGet.Portfolio.Domain.TrackedPackageEntity", b =>
@@ -64,22 +145,45 @@ namespace D20Tek.NuGet.Portfolio.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("CollectionId")
-                        .HasColumnType("INTEGER");
-
                     b.Property<DateOnly>("DateAdded")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Owner")
+                        .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("PackageId")
                         .IsRequired()
                         .HasMaxLength(256)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CollectionId");
+                    b.HasIndex("PackageId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_TrackedPackage_PackageId");
 
                     b.ToTable("TrackedPackages");
+                });
+
+            modelBuilder.Entity("D20Tek.NuGet.Portfolio.Domain.CollectionPackageEntity", b =>
+                {
+                    b.HasOne("D20Tek.NuGet.Portfolio.Domain.CollectionEntity", "Collection")
+                        .WithMany("Packages")
+                        .HasForeignKey("CollectionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("D20Tek.NuGet.Portfolio.Domain.TrackedPackageEntity", "TrackedPackage")
+                        .WithMany("Collections")
+                        .HasForeignKey("TrackedPackageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Collection");
+
+                    b.Navigation("TrackedPackage");
                 });
 
             modelBuilder.Entity("D20Tek.NuGet.Portfolio.Domain.PackageSnapshotEntity", b =>
@@ -87,30 +191,32 @@ namespace D20Tek.NuGet.Portfolio.Persistence.Migrations
                     b.HasOne("D20Tek.NuGet.Portfolio.Domain.TrackedPackageEntity", "TrackedPackage")
                         .WithMany("Snapshots")
                         .HasForeignKey("TrackedPackageId")
-                        .OnDelete(DeleteBehavior.NoAction)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("TrackedPackage");
                 });
 
-            modelBuilder.Entity("D20Tek.NuGet.Portfolio.Domain.TrackedPackageEntity", b =>
+            modelBuilder.Entity("D20Tek.NuGet.Portfolio.Domain.PackageVersionSnapshotEntity", b =>
                 {
-                    b.HasOne("D20Tek.NuGet.Portfolio.Domain.CollectionEntity", "Collection")
-                        .WithMany("TrackedPackages")
-                        .HasForeignKey("CollectionId")
+                    b.HasOne("D20Tek.NuGet.Portfolio.Domain.TrackedPackageEntity", "TrackedPackage")
+                        .WithMany()
+                        .HasForeignKey("TrackedPackageId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("Collection");
+                    b.Navigation("TrackedPackage");
                 });
 
             modelBuilder.Entity("D20Tek.NuGet.Portfolio.Domain.CollectionEntity", b =>
                 {
-                    b.Navigation("TrackedPackages");
+                    b.Navigation("Packages");
                 });
 
             modelBuilder.Entity("D20Tek.NuGet.Portfolio.Domain.TrackedPackageEntity", b =>
                 {
+                    b.Navigation("Collections");
+
                     b.Navigation("Snapshots");
                 });
 #pragma warning restore 612, 618

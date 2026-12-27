@@ -1,4 +1,4 @@
-﻿using D20Tek.NuGet.Portfolio.Abstractions;
+using D20Tek.NuGet.Portfolio.Abstractions;
 
 namespace D20Tek.Tools.UnitTests.NuGetPortfolio.Fakes;
 
@@ -6,13 +6,21 @@ internal class FakeNuGetSearchClient(int downloadCount) : INuGetSearchClient
 {
     private readonly int _downloadCount = downloadCount;
 
-    public Task<Result<long>> GetTotalDownloadsAsync(string packageId) => 
-        Task.FromResult<Result<long>>(_downloadCount);
+    public Task<Result<NuGetPackageDownloads>> GetPackageAsync(string packageId, CancellationToken token = default) =>
+        Task.FromResult<Result<NuGetPackageDownloads>>(new NuGetPackageDownloads(packageId, [], _downloadCount, []));
+
+    [ExcludeFromCodeCoverage]
+    public Task<Result<NuGetPackageDownloads[]>> GetByOwnerAsync(string owner, CancellationToken token = default) =>
+        Task.FromResult<Result<NuGetPackageDownloads[]>>(Array.Empty<NuGetPackageDownloads>());
 }
 
 internal class ErrorNuGetSearchClient : INuGetSearchClient
 {
-    public Task<Result<long>> GetTotalDownloadsAsync(string packageId) =>
-        Task.FromResult(
-            Result<long>.Failure(Error.NotFound("Package.NotFound", $"Package with id={packageId} not found.")));
+    public Task<Result<NuGetPackageDownloads>> GetPackageAsync(string packageId, CancellationToken token = default) =>
+        Task.FromResult(Result<NuGetPackageDownloads>.Failure(
+            Error.NotFound("Package.NotFound", $"Package with id={packageId} not found.")));
+
+    public Task<Result<NuGetPackageDownloads[]>> GetByOwnerAsync(string owner, CancellationToken token = default) =>
+        Task.FromResult(Result<NuGetPackageDownloads[]>.Failure(
+            Error.Unexpected("Owner.Failed", $"Could not get packages for owner {owner}.")));
 }

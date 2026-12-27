@@ -12,9 +12,9 @@ public class ListTodayByCollectionCommandTests
     public async Task ExecuteAsync_WithSnapshotsToday_ShouldShowDownloadDetails()
     {
         // arrange
-        var pkg1 = TrackedPackageEntity.Create("Test.Package.1", 1).GetValue();
-        var pkg2 = TrackedPackageEntity.Create("Test.Package.2", 1).GetValue();
-        var pkg3 = TrackedPackageEntity.Create("Test.Package.3", 1).GetValue();
+        var pkg1 = TestPackage.Create("Test.Package.1", 1);
+        var pkg2 = TestPackage.Create("Test.Package.2", 1);
+        var pkg3 = TestPackage.Create("Test.Package.3", 1);
         var db = InMemoryDbContext.InitializeDatabase(
             [
                 CollectionEntity.Create("Test-Collection-1").GetValue(),
@@ -24,7 +24,7 @@ public class ListTodayByCollectionCommandTests
                 pkg1,
                 pkg2,
                 pkg3,
-                TrackedPackageEntity.Create("Test.Package.4", 2).GetValue(),
+                TestPackage.Create("Test.Package.4", 2),
             ],
             [
                 PackageSnapshotEntity.Create(10, pkg1),
@@ -53,9 +53,9 @@ public class ListTodayByCollectionCommandTests
     public async Task ExecuteAsync_WithMissingSnapshotsToday_ShouldShowNoResults()
     {
         // arrange
-        var pkg1 = TrackedPackageEntity.Create("Test.Package.1", 1).GetValue();
-        var pkg2 = TrackedPackageEntity.Create("Test.Package.2", 1).GetValue();
-        var pkg3 = TrackedPackageEntity.Create("Test.Package.3", 1).GetValue();
+        var pkg1 = TestPackage.Create("Test.Package.1", 1);
+        var pkg2 = TestPackage.Create("Test.Package.2", 1);
+        var pkg3 = TestPackage.Create("Test.Package.3", 1);
         var db = InMemoryDbContext.InitializeDatabase(
             [
                 CollectionEntity.Create("Test-Collection-1").GetValue(),
@@ -65,7 +65,7 @@ public class ListTodayByCollectionCommandTests
                 pkg1,
                 pkg2,
                 pkg3,
-                TrackedPackageEntity.Create("Test.Package.4", 2).GetValue(),
+                TestPackage.Create("Test.Package.4", 2),
             ],
             [
                 PackageSnapshotEntity.Create(10, pkg1),

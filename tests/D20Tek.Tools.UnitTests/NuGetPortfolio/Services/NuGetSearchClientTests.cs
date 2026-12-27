@@ -1,111 +1,219 @@
-﻿using D20Tek.NuGet.Portfolio.Services;
+using D20Tek.NuGet.Portfolio.Services;
 using D20Tek.Tools.UnitTests.NuGetPortfolio.Fakes;
 
 namespace D20Tek.Tools.UnitTests.NuGetPortfolio.Services;
 
 [TestClass]
-public class NuGetSearchClientTests
+public partial class NuGetSearchClientTests
 {
+    private const string SearchUrl = "https://search.test/query";
 
     [TestMethod]
-    public async Task GetTotalDownloadsAsync_WithPackageId_ReturnsTotal()
+    public async Task GetPackageAsync_WithPackageId_ReturnsTotalOwnersAndVersions()
     {
         // arrange
-        string testPackageId = "TestPackage";
-        string jsonResponse = """
+        var package = Package("create-guid", 600, ["DarthPedro"], ("1.0.0", 450), ("1.1.0", 150));
+        var handler = CreateHandler(SearchPage(1, package));
+        var client = new NuGetSearchClient(new HttpClient(handler));
+
+        // act
+        var result = await client.GetPackageAsync("create-guid");
+
+        // assert
+        var downloads = result.GetValue();
+        Assert.AreEqual("create-guid", downloads.PackageId);
+        Assert.AreEqual(600, downloads.Total);
+        CollectionAssert.AreEqual(new[] { "DarthPedro" }, downloads.Owners);
+        Assert.HasCount(2, downloads.Versions);
+        Assert.AreEqual("1.1.0", downloads.Versions[1].Version);
+        Assert.AreEqual(150, downloads.Versions[1].Downloads);
+    }
+
+    [TestMethod]
+    public async Task GetPackageAsync_WithMoreThanTwentyVersions_ReturnsTotalDownloads()
+    {
+        // arrange
+        var versions = Enumerable.Range(1, 26).Select(i => ($"1.0.{i}", (long)i * 10)).ToArray();
+        var handler = CreateHandler(SearchPage(1, Package("d20tek-dicenotation", 3510, ["DarthPedro"], versions)));
+        var client = new NuGetSearchClient(new HttpClient(handler));
+
+        // act
+        var result = await client.GetPackageAsync("d20tek-dicenotation");
+
+        // assert
+        var package = result.GetValue();
+        Assert.AreEqual(3510, package.Total);
+        Assert.HasCount(26, package.Versions);
+        Assert.AreEqual(package.Total, package.Versions.Sum(v => v.Downloads));
+    }
+
+    [TestMethod]
+    public async Task GetPackageAsync_WithDifferentCase_ReturnsPackage()
+    {
+        // arrange
+        var handler = CreateHandler(SearchPage(1, Package("Create-Guid", 600, ["DarthPedro"])));
+        var client = new NuGetSearchClient(new HttpClient(handler));
+
+        // act
+        var result = await client.GetPackageAsync("create-guid");
+
+        // assert
+        Assert.AreEqual("Create-Guid", result.GetValue().PackageId);
+    }
+
+    [TestMethod]
+    public async Task GetPackageAsync_WithNoResults_ReturnsNotFound()
+    {
+        // arrange
+        var handler = CreateHandler(SearchPage(0));
+        var client = new NuGetSearchClient(new HttpClient(handler));
+
+        // act
+        var result = await client.GetPackageAsync("Missing.Package");
+
+        // assert
+        Assert.IsTrue(result.IsFailure);
+        Assert.AreEqual("NuGet.Package.NotFound", result.GetErrors()[0].Code);
+        Assert.Contains("'Missing.Package' was not found on nuget.org", result.GetErrors()[0].Message);
+        Assert.Contains("(it may be unlisted)", result.GetErrors()[0].Message);
+    }
+
+    [TestMethod]
+    public async Task GetPackageAsync_WithOnlyOtherPackageIds_ReturnsNotFound()
+    {
+        // arrange
+        var handler = CreateHandler(SearchPage(1, Package("Other.Package", 10, [])));
+        var client = new NuGetSearchClient(new HttpClient(handler));
+
+        // act
+        var result = await client.GetPackageAsync("Test.Package");
+
+        // assert
+        Assert.AreEqual("NuGet.Package.NotFound", result.GetErrors()[0].Code);
+    }
+
+    [TestMethod]
+    public async Task GetPackageAsync_CalledTwice_ReadsServiceIndexOnceAndSendsSearchQuery()
+    {
+        // arrange
+        var handler = CreateHandler(SearchPage(1, Package("Test.Package", 10, [])));
+        var client = new NuGetSearchClient(new HttpClient(handler));
+
+        // act
+        await client.GetPackageAsync("Test.Package");
+        await client.GetPackageAsync("Test.Package");
+
+        // assert
+        Assert.HasCount(1, handler.Requests.Where(r => r.ToString() == NuGetSearchClient.ServiceIndexUrl));
+        var query = handler.Requests.Last().ToString();
+        Assert.StartsWith($"{SearchUrl}?q=packageid%3ATest.Package&skip=0&take=1000", query);
+        Assert.Contains("prerelease=true", query);
+        Assert.Contains("semVerLevel=2.0.0", query);
+    }
+
+    [TestMethod]
+    public async Task GetPackageAsync_WithOwnersAsStringOrMissing_ReturnsOwners()
+    {
+        // arrange
+        var handler = CreateHandler(
+            """{ "totalHits": 1, "data": [ { "id": "One", "owners": "DarthPedro", "totalDownloads": 5 } ] }""",
+            """{ "totalHits": 1, "data": [ { "id": "Two", "totalDownloads": 7 } ] }""");
+        var client = new NuGetSearchClient(new HttpClient(handler));
+
+        // act
+        var first = await client.GetPackageAsync("One");
+        var second = await client.GetPackageAsync("Two");
+
+        // assert
+        CollectionAssert.AreEqual(new[] { "DarthPedro" }, first.GetValue().Owners);
+        Assert.IsEmpty(second.GetValue().Owners);
+        Assert.IsEmpty(second.GetValue().Versions);
+    }
+
+    [TestMethod]
+    public async Task GetByOwnerAsync_WithOwner_ReturnsAllPackages()
+    {
+        // arrange
+        var handler = CreateHandler(
+            SearchPage(2, Package("One", 10, ["DarthPedro"]), Package("Two", 20, ["DarthPedro"])));
+        var client = new NuGetSearchClient(new HttpClient(handler));
+
+        // act
+        var result = await client.GetByOwnerAsync("DarthPedro");
+
+        // assert
+        CollectionAssert.AreEqual(new[] { "One", "Two" }, result.GetValue().Select(p => p.PackageId).ToArray());
+        Assert.StartsWith($"{SearchUrl}?q=owner%3ADarthPedro&skip=0", handler.Requests.Last().ToString());
+    }
+
+    [TestMethod]
+    public async Task GetByOwnerAsync_WithMorePackagesThanOnePage_ReadsEveryPage()
+    {
+        // arrange
+        var handler = CreateHandler(
+            SearchPage(3, Package("One", 10, []), Package("Two", 20, [])),
+            SearchPage(3, Package("Three", 30, [])));
+        var client = new NuGetSearchClient(new HttpClient(handler));
+
+        // act
+        var result = await client.GetByOwnerAsync("DarthPedro");
+
+        // assert
+        Assert.HasCount(3, result.GetValue());
+        var queries = handler.Requests.Skip(1).Select(r => r.ToString()).ToArray();
+        Assert.HasCount(2, queries);
+        Assert.Contains("skip=0&", queries[0]);
+        Assert.Contains("skip=2&", queries[1]);
+    }
+
+    [TestMethod]
+    public async Task GetByOwnerAsync_WithNoPackages_ReturnsEmpty()
+    {
+        // arrange
+        var handler = CreateHandler(SearchPage(0));
+        var client = new NuGetSearchClient(new HttpClient(handler));
+
+        // act
+        var result = await client.GetByOwnerAsync("NoSuchOwner");
+
+        // assert
+        Assert.IsTrue(result.IsSuccess);
+        Assert.IsEmpty(result.GetValue());
+    }
+
+    private static RoutingHttpMessageHandler CreateHandler(params string[] searchResponses) =>
+        new RoutingHttpMessageHandler().On(NuGetSearchClient.ServiceIndexUrl, ServiceIndex(SearchUrl))
+                                       .On(SearchUrl, searchResponses);
+
+    private static string ServiceIndex(string searchUrl) =>
+        $$"""
         {
-          "@context": {
-            "@vocab": "http://schema.nuget.org/schema#",
-            "@base": "https://api.nuget.org/v3/registration5-semver1/"
-          },
-          "totalHits": 1,
-          "data": [
-            {
-              "@id": "https://api.nuget.org/v3/registration5-semver1/create-guid/index.json",
-              "@type": "Package",
-              "registration": "https://api.nuget.org/v3/registration5-semver1/create-guid/index.json",
-              "id": "create-guid",
-              "title": "Create Guid",
-              "totalDownloads": 600,
-              "verified": false,
-              "packageTypes": [
-                {
-                  "name": "DotnetTool"
-                }
-              ],
-              "versions": [],
-              "vulnerabilities": []
-            }
+          "version": "3.0.0",
+          "resources": [
+            { "@id": "https://api.test/registration/", "@type": "RegistrationsBaseUrl" },
+            { "@id": "{{searchUrl}}", "@type": "SearchQueryService" },
+            { "@id": "https://secondary.test/query", "@type": "SearchQueryService" }
           ]
         }
         """;
 
-        var handler = new FakeHttpMessageHandler(jsonResponse);
-        var http = new HttpClient(handler)
+    private static string SearchPage(int totalHits, params string[] packages) =>
+        $$"""{ "totalHits": {{totalHits}}, "data": [ {{string.Join(", ", packages)}} ] }""";
+
+    private static string Package(
+        string id,
+        long total,
+        string[] owners,
+        params (string Version, long Downloads)[] versions) =>
+        $$"""
         {
-            BaseAddress = new Uri("https://api-v2v3search-0.nuget.org/")
-        };
-        var client = new NuGetSearchClient(http);
-
-        // act
-        var result = await client.GetTotalDownloadsAsync(testPackageId);
-
-        // assert
-        Assert.IsTrue(result.IsSuccess);
-        Assert.AreEqual(600, result.GetValue());
-    }
-
-    [TestMethod]
-    public async Task GetTotalDownloadsAsync_WithHttpException_ReturnsError()
-    {
-        // arrange
-        string testPackageId = "TestPackage";
-        var handler = new ErrorHttpMessageHandler();
-        var http = new HttpClient(handler)
-        {
-            BaseAddress = new Uri("https://api-v2v3search-0.nuget.org/")
-        };
-        var client = new NuGetSearchClient(http);
-
-        // act
-        var result = await client.GetTotalDownloadsAsync(testPackageId);
-
-        // assert
-        Assert.IsTrue(result.IsFailure);
-        var error = result.GetErrors().FirstOrDefault();
-        Assert.AreEqual("General.Exception", error.Code);
-    }
-
-    [TestMethod]
-    public async Task GetTotalDownloadsAsync_WithMissingPackageId_ReturnsFailure()
-    {
-        // arrange
-        string testPackageId = "TestPackage";
-        string jsonResponse = """
-        {
-          "@context": {
-            "@vocab": "http://schema.nuget.org/schema#",
-            "@base": "https://api.nuget.org/v3/registration5-semver1/"
-          },
-          "totalHits": 0,
-          "data": []
+          "id": "{{id}}",
+          "owners": [ {{string.Join(", ", owners.Select(o => $"\"{o}\""))}} ],
+          "totalDownloads": {{total}},
+          "versions": [ {{string.Join(", ", versions.Select(Version))}} ]
         }
         """;
 
-        var handler = new FakeHttpMessageHandler(jsonResponse);
-        var http = new HttpClient(handler)
-        {
-            BaseAddress = new Uri("https://api-v2v3search-0.nuget.org/")
-        };
-        var client = new NuGetSearchClient(http);
-
-        // act
-        var result = await client.GetTotalDownloadsAsync(testPackageId);
-
-        // assert
-        Assert.IsTrue(result.IsFailure);
-        var error = result.GetErrors().FirstOrDefault();
-        Assert.AreEqual("General.Exception", error.Code);
-        Assert.Contains("'TestPackage' was not found", error.Message);
-    }
+    private static string Version((string Version, long Downloads) v) =>
+        $$"""{ "version": "{{v.Version}}", "downloads": {{v.Downloads}} }""";
 }

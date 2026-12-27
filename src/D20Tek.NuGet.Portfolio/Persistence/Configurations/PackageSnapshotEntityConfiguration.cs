@@ -17,12 +17,11 @@ internal sealed class PackageSnapshotConfiguration : IEntityTypeConfiguration<Pa
         
         builder.Property(ps => ps.Downloads).IsRequired();
 
-        builder.HasOne(ps => ps.TrackedPackage)
-               .WithMany(tp => tp.Snapshots)
-               .HasForeignKey(ps => ps.TrackedPackageId)
-               .OnDelete(DeleteBehavior.NoAction);
-
         builder.HasIndex(ps => ps.SnapshotDate)
                .HasDatabaseName("IX_PackageSnapshot_SnapshotDate");
+
+        builder.HasIndex(ps => new { ps.TrackedPackageId, ps.SnapshotDate })
+               .IsUnique()
+               .HasDatabaseName("IX_PackageSnapshot_TrackedPackageId_SnapshotDate");
     }
 }

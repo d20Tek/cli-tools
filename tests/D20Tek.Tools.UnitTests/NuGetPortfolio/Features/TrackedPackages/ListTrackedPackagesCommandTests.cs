@@ -30,7 +30,7 @@ public class ListTrackedPackagesCommandTests
         // arrange
         var db = InMemoryDbContext.InitializeDatabase(
             [CollectionEntity.Create("Default").GetValue()],
-            [TrackedPackageEntity.Create("Test.Package", 1).GetValue()]);
+            [TestPackage.Create("Test.Package", 1)]);
         var context = CommandAppContextFactory.CreateWithMemoryDb(db);
 
         // act
@@ -55,10 +55,10 @@ public class ListTrackedPackagesCommandTests
                 CollectionEntity.Create("Test-Collection-2").GetValue(),
             ],
             [
-                TrackedPackageEntity.Create("Test.Package.1", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.2", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.3", 1).GetValue(),
-                TrackedPackageEntity.Create("Test.Package.4", 2).GetValue(),
+                TestPackage.Create("Test.Package.1", 1),
+                TestPackage.Create("Test.Package.2", 1),
+                TestPackage.Create("Test.Package.3", 1),
+                TestPackage.Create("Test.Package.4", 2),
             ]);
         var context = CommandAppContextFactory.CreateWithMemoryDb(db);
 
@@ -76,5 +76,32 @@ public class ListTrackedPackagesCommandTests
         Assert.Contains("Test.Package.3", result.Output);
         Assert.Contains("Test.Package.4", result.Output);
         Assert.Contains("4 packages retrieved.", result.Output);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_WithPackagesInManyOrNoCollections_ShouldPrintCollectionNames()
+    {
+        // arrange
+        var db = InMemoryDbContext.InitializeDatabase(
+            [
+                CollectionEntity.Create("Zeta").GetValue(),
+                CollectionEntity.Create("Alpha").GetValue(),
+            ],
+            [
+                TestPackage.Create("Test.Package.1", 1, 2),
+                TestPackage.Create("Test.Package.2"),
+                TrackedPackageEntity.Create("Test.Package.3", "DarthPedro").GetValue(),
+            ]);
+        var context = CommandAppContextFactory.CreateWithMemoryDb(db);
+
+        // act
+        var result = await context.RunAsync(["package", "list"]);
+
+        // assert
+        Assert.AreEqual(Globals.S_OK, result.ExitCode);
+        Assert.Contains("Alpha, Zeta", result.Output);
+        Assert.Contains("(none)", result.Output);
+        Assert.Contains("DarthPedro", result.Output);
+        Assert.Contains("3 packages retrieved.", result.Output);
     }
 }
