@@ -12,6 +12,7 @@ Run nu-port in your favorite console window.
 - Dashboard with portfolio totals, daily and weekly gains, 8-week trends, and top gainers
 - Week, month, and year views with gains, change against the previous period, and sparklines
 - Package detail with a daily gains chart and downloads by version
+- Version table with each version's total and daily, weekly, and monthly gains, to see how a release is adopted
 - Export the history to CSV or JSON
 - Readable at 80 columns, with an ASCII fallback for terminals without Unicode
 - Supports an interactive mode for multi-command sessions
@@ -97,7 +98,8 @@ written as `2026-12-24`.
 - `vs prev` compares this period's gain with the one before: `▲ 41%` means 41% more downloads than last period.
 - Sparklines and charts show gains, not totals, and missing days are drawn as `·`.
 - Downloads by version start with your first snapshot; until a full week of version history exists, the view
-  says when it started.
+  says when it started. In `package versions`, a `~` gain is counted from that start, so it covers less than
+  the period, and the gains end on the package's latest snapshot.
 - Counts come from the nuget.org search API, which can trail the package page on nuget.org by a few hours.
   The difference is never lost: it shows up in the next day's gain.
 
