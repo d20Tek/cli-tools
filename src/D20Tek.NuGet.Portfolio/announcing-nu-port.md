@@ -150,7 +150,7 @@ each package, and your top gainers this week. Here's part of mine:
 
 (This was taken a few days after I started tracking, which is why the weekly numbers and trends are still empty.)
 
-By default it lists your top 15 packages by this week's gain. You can change that:
+By default it lists your top 20 packages by this week's gain. You can change that:
 
 ```bash
 nu-port dash --sort day           # biggest movers today

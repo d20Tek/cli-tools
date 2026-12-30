@@ -71,11 +71,12 @@ nu-port> exit
 ### Commands
 | Command | Aliases | Purpose |
 |---|---|---|
-| `dashboard [-c <id>] [--top <n>] [--sort total\|day\|week\|change\|name] [-d <date>]` | `dash` | Portfolio dashboard. Shows every tracked package unless `-c` is given; lists the top 15 (`--top 0` for all). `--sort name` lists packages A to Z |
+| `dashboard [-c <id>] [--top <n>] [--sort total\|day\|week\|change\|name] [-d <date>]` | `dash` | Portfolio dashboard. Shows every tracked package unless `-c` is given; lists the top 20 (`--top 0` for all). `--sort name` lists packages A to Z |
 | `package import --owner <name> [--collection-id <id>]` | `p imp` | Track all of an owner's packages, skipping any already tracked |
 | `package add --package-id <id> [--owner <name>] [--collection-id <id>]` | `p a`, `p +` | Track one package |
 | `package list` / `edit` / `delete` | `p ls` / `p e` / `p d` | List, rename, or stop tracking packages. Deleting a package deletes its history |
 | `package show (-p <nuget id> \| -i <id>) [--days <n>] [-d <date>]` | `p s` | One package in detail: gains, a daily gains chart, and downloads by version |
+| `package versions (-p <nuget id> \| -i <id>) [--top <n>] [--sort day\|week\|month\|total\|version] [-d <date>]` | `p v` | Every version of one package with its total and `+1d`, `+7d`, and `+1mo` gains; lists the top 20 by weekly gain (`--top 0` for all). `--sort version` lists newest first |
 | `collection list` / `add` / `edit` / `delete` | `c ls` / `c a` / `c e` / `c d` | Manage collections. Deleting a collection keeps its packages and their history |
 | `collection add-package` / `remove-package --id <id> --package-id <nuget id>` | `c add-pkg` / `c rm-pkg` | Add or remove a package in a collection |
 | `snapshot add (-c <id> \| --all) [--quiet]` | `s a`, `s +` | Save today's counts. Running it again on the same day updates that day |

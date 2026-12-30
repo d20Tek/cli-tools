@@ -17,7 +17,7 @@ internal sealed class DashboardCommand(IAnsiConsole console, AppDbContext dbCont
         public int? CollectionId { get; set; }
 
         [CommandOption("-t|--top")]
-        [Description("The number of packages to list (default 15). Use 0 to list them all.")]
+        [Description("The number of packages to list (default 20). Use 0 to list them all.")]
         [DefaultValue(DefaultTop)]
         public int Top { get; set; } = DefaultTop;
 
@@ -36,7 +36,7 @@ internal sealed class DashboardCommand(IAnsiConsole console, AppDbContext dbCont
 
     private sealed record DashboardRow(string PackageId, PackageTrend Day, PackageTrend Week, long?[] Series);
 
-    public const int DefaultTop = 15;
+    public const int DefaultTop = 20;
     private const int TopGainers = 5;
     private const int SeriesCells = 8;
 

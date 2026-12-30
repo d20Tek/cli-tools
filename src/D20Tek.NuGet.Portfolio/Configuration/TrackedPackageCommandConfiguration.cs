@@ -21,6 +21,12 @@ internal sealed class TrackedPackageCommandConfiguration : ICommandConfiguration
               .WithExample(["package", "show", "--package-id", "d20tek-dicenotation"])
               .WithExample(["package", "show", "--id", "1", "--days", "30", "--date", "2026-12-24"]);
 
+            bc.AddCommand<PackageVersionsCommand>("versions")
+              .WithAlias("v")
+              .WithDescription("Lists a package's versions with their totals and daily, weekly, and monthly gains.")
+              .WithExample(["package", "versions", "--package-id", "d20tek-dicenotation"])
+              .WithExample(["package", "versions", "--id", "1", "--sort", "version", "--top", "0"]);
+
             bc.AddCommand<AddTrackedPackageCommand>("add")
               .WithAlias("a")
               .WithAlias("+")

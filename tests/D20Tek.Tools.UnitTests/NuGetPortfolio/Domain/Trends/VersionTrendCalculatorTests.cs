@@ -96,6 +96,95 @@ public class VersionTrendCalculatorTests
     }
 
     [TestMethod]
+    [ExcludeFromCodeCoverage]
+    public void Summarize_WithCompleteHistory_ReturnsTotalsAndExactGainsNewestFirst()
+    {
+        // arrange
+        VersionPoint[] rows =
+        [
+            new("1.0.0", new(2026, 11, 1), 100), new("1.0.0", new(2026, 11, 30), 300),
+            Row("1.0.0", 20, 305), Row("1.0.0", 24, 310),
+            Row("10.0.0-beta", 23, 5),
+            Row("2.0.0", 10, 100), Row("2.0.0", 23, 120), Row("2.0.0", 24, 130),
+        ];
+
+        // act
+        var result = VersionTrendCalculator.Summarize(rows, _end);
+
+        // assert
+        CollectionAssert.AreEqual(new[] { "10.0.0-beta", "2.0.0", "1.0.0" }, result.Select(v => v.Version).ToArray());
+        AssertSummary(result[0], 5, 0, 5, 5);
+        AssertSummary(result[1], 130, 10, 30, 130);
+        AssertSummary(result[2], 310, 5, 10, 210);
+        Assert.IsTrue(result.All(v => v.Day!.IsExact && v.Week!.IsExact && v.Month!.IsExact));
+        Assert.AreEqual(new Gain(30, new(2026, 12, 17), _end, true), result[1].Week);
+    }
+
+    [TestMethod]
+    public void Summarize_WithHistoryStartingInWindow_MeasuresFromHistoryStart()
+    {
+        // arrange
+        VersionPoint[] rows = [Row("1.0.0", 20, 100), Row("1.0.0", 23, 104), Row("1.0.0", 24, 110)];
+
+        // act
+        var result = VersionTrendCalculator.Summarize(rows, _end);
+
+        // assert
+        var summary = result.Single();
+        Assert.AreEqual(new Gain(6, new(2026, 12, 23), _end, true), summary.Day);
+        Assert.AreEqual(new Gain(10, new(2026, 12, 20), _end, false), summary.Week);
+        Assert.AreEqual(new Gain(10, new(2026, 12, 20), _end, false), summary.Month);
+    }
+
+    [TestMethod]
+    public void Summarize_WithHistoryStartingOnEnd_HasNoGains()
+    {
+        // arrange
+        VersionPoint[] rows = [Row("1.0.0", 24, 110), Row("1.0.0", 30, 500)];
+
+        // act
+        var result = VersionTrendCalculator.Summarize(rows, _end);
+
+        // assert
+        Assert.AreEqual(new VersionSummary("1.0.0", 110, null, null, null), result.Single());
+    }
+
+    [TestMethod]
+    public void Summarize_WithNoRowsByEnd_ReturnsEmpty()
+    {
+        // arrange
+        VersionPoint[] rows = [Row("1.0.0", 30, 500)];
+
+        // act
+        var result = VersionTrendCalculator.Summarize(rows, _end);
+
+        // assert
+        Assert.IsEmpty(result);
+    }
+
+    [TestMethod]
+    public void VersionSummary_ConstructorWithAndEquality_Work()
+    {
+        // arrange
+        var gain = new Gain(5, _end.AddDays(-1), _end, true);
+        var summary = new VersionSummary("1.0.0", 10, gain, gain, gain);
+
+        // act
+        var changed = summary with { Version = "2.0.0", Total = 20, Day = null, Week = null, Month = null };
+
+        // assert
+        Assert.AreEqual("1.0.0", summary.Version);
+        Assert.AreEqual(10, summary.Total);
+        Assert.AreSame(gain, summary.Day);
+        Assert.AreSame(gain, summary.Week);
+        Assert.AreSame(gain, summary.Month);
+        Assert.AreNotSame(summary, changed);
+        Assert.AreEqual(new VersionSummary("2.0.0", 20, null, null, null), changed);
+        Assert.AreEqual(new VersionSummary("1.0.0", 10, gain, gain, gain), summary);
+        Assert.AreNotEqual(summary, changed);
+    }
+
+    [TestMethod]
     public void TopWithOther_WithMoreGainsThanCount_SumsTheRestAsOther()
     {
         // arrange
@@ -145,6 +234,14 @@ public class VersionTrendCalculatorTests
         Assert.AreNotEqual(point, changedPoint);
         Assert.AreNotEqual(gain, changedGain);
         Assert.AreNotEqual(gains, changedGains);
+    }
+
+    private static void AssertSummary(VersionSummary summary, long total, long day, long week, long month)
+    {
+        Assert.AreEqual(total, summary.Total);
+        Assert.AreEqual(day, summary.Day!.Value);
+        Assert.AreEqual(week, summary.Week!.Value);
+        Assert.AreEqual(month, summary.Month!.Value);
     }
 
     private static VersionPoint Row(string version, int day, long downloads) =>
