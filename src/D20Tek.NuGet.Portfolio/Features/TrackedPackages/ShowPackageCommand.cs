@@ -9,32 +9,15 @@ namespace D20Tek.NuGet.Portfolio.Features.TrackedPackages;
 internal sealed class ShowPackageCommand(IAnsiConsole console, AppDbContext dbContext) :
     Command<ShowPackageCommand.Settings>
 {
-    public sealed class Settings : CommandSettings
+    public sealed class Settings : PackageSettings
     {
-        [CommandOption("-p|--package-id")]
-        [Description("The NuGet package id to show (case-insensitive).")]
-        public string? PackageId { get; set; }
-
-        [CommandOption("-i|--id")]
-        [Description("The numeric id of the tracked package to show.")]
-        public int? Id { get; set; }
-
         [CommandOption("--days")]
         [Description("The number of days in the daily gains chart, from 2 to 60 (default 14).")]
         [DefaultValue(DefaultDays)]
         public int Days { get; set; } = DefaultDays;
 
-        [CommandOption("-d|--date")]
-        [Description("The day to report on. Defaults to today.")]
-        public DateOnly? Date { get; set; }
-
         public override ValidationResult Validate() =>
-            (PackageId, Id, Days) switch
-            {
-                (not null, not null, _) => ValidationResult.Error("Use either --package-id or --id, not both."),
-                (_, _, < MinDays or > MaxDays) => ValidationResult.Error(DaysOutOfRange),
-                _ => ValidationResult.Success()
-            };
+            Days is < MinDays or > MaxDays ? ValidationResult.Error(DaysOutOfRange) : base.Validate();
     }
 
     private sealed record PackageDetail(TrackedPackageEntity Package, DownloadPoint[] Points, VersionPoint[] Versions);
@@ -53,19 +36,13 @@ internal sealed class ShowPackageCommand(IAnsiConsole console, AppDbContext dbCo
         _console.CommandHeader().Render("Package details");
         var reportDate = settings.Date ?? DateOnlyExtensions.Today();
 
-        return FindPackage(settings)
+        return settings.FindPackage(_dbContext, _console)
             .Bind(p => _dbContext.GetPackageHistories([p], reportDate)
                 .Bind(h => _dbContext.GetVersionHistory(p.Id, reportDate)
                     .Map(v => new PackageDetail(p, h[0].Points, v))))
             .Iter(d => Render(d, settings.Days, reportDate))
             .Render(_console, d => $"Showed details for '{d.Package.PackageId}'.");
     }
-
-    private Result<TrackedPackageEntity> FindPackage(Settings settings) =>
-        settings.Id is int id
-            ? _dbContext.GetTrackedPackageDetails(id)
-            : _dbContext.GetTrackedPackageDetails(
-                _console.AskIfDefault(settings.PackageId ?? "", "Enter the NuGet package id:", Globals.AppPrompt));
 
     private void Render(PackageDetail detail, int days, DateOnly reportDate)
     {

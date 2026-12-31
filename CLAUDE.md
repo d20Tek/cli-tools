@@ -88,7 +88,9 @@ NuPort-free Spectre renderable with an ASCII fallback. `SnapshotScope` resolves 
 trend column until the table fits `console.Profile.Width`. Command tests set `context.Console.Profile.Width` and
 `.Capabilities.Unicode` to exercise these paths.
 `package show` adds `ColumnChart` (daily gains) and per-version gains from `VersionTrendCalculator`; version rows
-are sparse, so a version's count carries forward from its newest row.
+are sparse, so a version's count carries forward from its newest row. `package versions` (`PackageVersionsCommand`)
+tables every version from `VersionTrendCalculator.Summarize`, ending on the package's latest snapshot, and orders
+versions with `VersionComparer` (SemVer-style). Both package commands share `-p`/`-i`/`-d` via `PackageSettings`.
 
 Add migrations with the repo-local tool (`dotnet tool restore` first):
 

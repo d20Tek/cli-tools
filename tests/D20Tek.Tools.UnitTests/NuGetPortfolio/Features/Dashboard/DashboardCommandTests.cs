@@ -128,10 +128,10 @@ public class DashboardCommandTests
     }
 
     [TestMethod]
-    public async Task Dashboard_WithDefaultTop_ListsFifteenPackages()
+    public async Task Dashboard_WithDefaultTop_ListsTwentyPackages()
     {
         // arrange
-        var db = InMemoryDbContext.InitializeDatabase([], CreatePackages(20, out var snapshots), snapshots);
+        var db = InMemoryDbContext.InitializeDatabase([], CreatePackages(25, out var snapshots), snapshots);
         var context = CreateContext(db, width: 120, unicode: true);
 
         // act

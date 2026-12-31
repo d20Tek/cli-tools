@@ -150,7 +150,7 @@ each package, and your top gainers this week. Here's part of mine:
 
 (This was taken a few days after I started tracking, which is why the weekly numbers and trends are still empty.)
 
-By default it lists your top 15 packages by this week's gain. You can change that:
+By default it lists your top 20 packages by this week's gain. You can change that:
 
 ```bash
 nu-port dash --sort day           # biggest movers today
@@ -165,8 +165,17 @@ nu-port dash -c 2                 # just one collection
 nu-port package show -p <package id>
 ```
 
-This shows one package in detail: its gains, a chart of daily downloads, and downloads by version. It's the best way
-to see whether people are moving to your latest release or sticking with an older one.
+This shows one package in detail: its gains, a chart of daily downloads, and a chart of this week's top versions.
+
+When you want the full picture of every version, use:
+
+```bash
+nu-port package versions -p <package id>
+```
+
+This lists each version with its total downloads and its gains for the last day, week, and month. It's the best way
+to see whether people are moving to your latest release or sticking with an older one. It lists the 20 versions
+with the biggest gain this week. Add `--top 0` to see them all, or `--sort version` to list them newest first.
 
 ### Once a week or once a month
 
@@ -194,6 +203,7 @@ Every command has a short alias, which is handy once you know your way around:
 |---|---|
 | `nu-port dashboard` | `nu-port dash` |
 | `nu-port package show -p <id>` | `nu-port p s -p <id>` |
+| `nu-port package versions -p <id>` | `nu-port p v -p <id>` |
 | `nu-port snapshot week --all` | `nu-port s w --all` |
 | `nu-port schedule status` | `nu-port sch st` |
 
@@ -204,7 +214,8 @@ A few things to know when you look at the results:
 - **Gains need history.** `+1d` shows up after your second daily snapshot, `+7d` after a week, and the comparison
   with the previous week after two weeks. Until then you'll see `-`.
 - **`-` never means zero.** It means there isn't enough history yet.
-- **`~` before a gain** means a day was missed, so the gain covers a little more than the period.
+- **`~` before a gain** means a day was missed, so the gain covers a little more than the period. In the version
+  list it means version history started partway through the period, so the gain covers a little less.
 - **Counts can lag behind nuget.org a bit.** nu-port reads the nuget.org search API, which sometimes trails the
   numbers on the package page by a few hours. Nothing is lost when that happens. The difference just shows up in the
   next day's gain.

@@ -2,7 +2,20 @@
 
 All notable changes to this project are documented in this file.
 
-## Upcoming Release v1.1.15 (not yet published)
+## Release v1.1.16
+
+### Added
+
+- `nu-port package versions` (`p v`) lists every version of a package with its total and its daily, weekly, and
+  monthly gains, so you can see how quickly a new release is being picked up. It shows the top 20 versions by
+  weekly gain; `--top 0` lists them all, and `--sort day|week|month|total|version` changes the order (`version`
+  lists newest first).
+
+### Changed
+
+- `nu-port dashboard` now lists the top 20 packages by default, up from 15, to match `package versions`.
+
+## v1.1.15 (2026-12-27)
 
 ### Added
 
