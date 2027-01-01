@@ -20,6 +20,10 @@ public sealed class SnapshotRunEntity : IEntity
 
     public string? Errors { get; private set; }
 
+    public DateTime? DataAsOf { get; private set; }
+
+    public bool IsStale { get; private set; }
+
     [ExcludeFromCodeCoverage]
     private SnapshotRunEntity() { }
 
@@ -29,7 +33,9 @@ public sealed class SnapshotRunEntity : IEntity
         int saved,
         int failed,
         int versionsChanged,
-        string? errors)
+        string? errors,
+        DateTime? dataAsOf,
+        bool isStale)
     {
         StartedAt = startedAt;
         Scope = scope;
@@ -37,6 +43,8 @@ public sealed class SnapshotRunEntity : IEntity
         Failed = failed;
         VersionsChanged = versionsChanged;
         Errors = errors;
+        DataAsOf = dataAsOf;
+        IsStale = isStale;
     }
 
     public static SnapshotRunEntity Create(
@@ -45,11 +53,15 @@ public sealed class SnapshotRunEntity : IEntity
         int saved,
         int failed,
         int versionsChanged,
-        IEnumerable<string> errors) =>
+        IEnumerable<string> errors,
+        DateTime? dataAsOf = null,
+        bool isStale = false) =>
         new(startedAt,
             scope,
             saved,
             failed,
             versionsChanged,
-            errors.Any() ? string.Join(Environment.NewLine, errors) : null);
+            errors.Any() ? string.Join(Environment.NewLine, errors) : null,
+            dataAsOf,
+            isStale);
 }

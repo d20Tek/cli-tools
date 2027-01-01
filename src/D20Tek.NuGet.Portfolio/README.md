@@ -102,6 +102,10 @@ written as `2026-12-24`.
   the period, and the gains end on the package's latest snapshot.
 - Counts come from the nuget.org search API, which can trail the package page on nuget.org by a few hours.
   The difference is never lost: it shows up in the next day's gain.
+- nuget.org runs search in more than one region, and one region's counts sometimes stop updating for a day or
+  more. nu-port checks when each region last updated its counts and reads from the freshest one.
+  `snapshot add` and `get-current` show that time ("nuget.org download counts as of ...") and warn when it's more
+  than a day old. When nuget.org doesn't say, they warn if no package changed since the last snapshot.
 
 ## Daily snapshots
 nu-port only knows what it has saved, so it needs to run once a day, at about the same time each day so daily
@@ -117,7 +121,9 @@ nu-port schedule remove                 # remove it
 The schedule runs `nu-port snapshot add --all --quiet` as you, using the installed tool's path, so install the
 tool with `dotnet tool install --global nu-port` before scheduling it. `--quiet` prints nothing on success and
 never prompts. It exits with `0` when every package was saved, `1` when some failed, and `-1` when nothing was
-saved; `schedule status` shows each run's results, including failures.
+saved; `schedule status` shows each run's results, including failures, and when nuget.org last updated the
+counts that run saved. A run marked `stale` or `no change` saved counts that nuget.org hadn't refreshed; the
+missing downloads show up in a later run's gain.
 
 Run the schedule on one machine only. Each machine keeps its own database, so two schedules would build two
 separate histories.

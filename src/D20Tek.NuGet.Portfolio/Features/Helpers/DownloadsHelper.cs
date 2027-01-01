@@ -1,5 +1,6 @@
 using D20Tek.NuGet.Portfolio.Abstractions;
 using D20Tek.NuGet.Portfolio.Domain;
+using System.Globalization;
 
 namespace D20Tek.NuGet.Portfolio.Features.Helpers;
 
@@ -13,6 +14,7 @@ internal static class DownloadsHelper
         this INuGetSearchClient client,
         TrackedPackageEntity[] packages)
     {
+        var dataAsOf = (await client.GetDownloadsUpdatedAsync())?.LocalDateTime;
         var ownerResults = await client.GetOwnerPackages(packages);
         List<PackageSnapshotEntity> succeeded = [];
         List<Error> failed = [];
@@ -32,7 +34,7 @@ internal static class DownloadsHelper
             versions[package] = downloads.GetValue().Versions;
         }
 
-        return new DownloadResults([.. succeeded], [.. failed]) { Versions = versions };
+        return new DownloadResults([.. succeeded], [.. failed]) { Versions = versions, DataAsOf = dataAsOf };
     }
 
     // one query per owner; packages missing from their owner's results fall back to a single lookup.
@@ -69,7 +71,12 @@ internal static class DownloadsHelper
     {
         if (results.AllFailed) return console.RenderErrors(results.Failed);
 
-        if (!quiet) console.RenderDownloadSnapshots(results.Succeeded);
+        if (!quiet)
+        {
+            console.RenderDownloadSnapshots(results.Succeeded);
+            console.RenderFreshness(results);
+        }
+
         console.RenderErrors(results.Failed);
         if (results.HasFailures)
             return console.RenderLine(WarningLabel, PartialMessage(results, successMessage), Globals.S_PARTIAL);
@@ -85,6 +92,23 @@ internal static class DownloadsHelper
                                  .WithRows(snapshots)
                                  .WithTotals(snapshots)
                                  .Build());
+
+    private static void RenderFreshness(this IAnsiConsole console, DownloadResults results)
+    {
+        if (results.IsStale(DateTime.Now))
+            console.MarkupLine($"{WarningLabel} {Markup.Escape(StaleMessage(results.DataAsOf))}");
+        else if (results.DataAsOf is DateTime asOf)
+            console.MarkupLine($"[grey]nuget.org download counts as of {FormatTime(asOf)}.[/]");
+    }
+
+    private static string StaleMessage(DateTime? dataAsOf) =>
+        dataAsOf is DateTime asOf
+            ? $"nuget.org hasn't updated its download counts since {FormatTime(asOf)}, so recent gains read low. " +
+              "They catch up once it does."
+            : "No package changed since the last snapshot. nuget.org may not have updated its download counts " +
+              "yet; gains catch up once it does.";
+
+    private static string FormatTime(DateTime time) => time.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
 
     private static int RenderErrors(this IAnsiConsole console, Error[] errors) =>
         console.ToIdentity()

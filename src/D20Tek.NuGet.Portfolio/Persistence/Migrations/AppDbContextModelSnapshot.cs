@@ -111,10 +111,16 @@ namespace D20Tek.NuGet.Portfolio.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime?>("DataAsOf")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Errors")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("Failed")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsStale")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("Saved")

@@ -64,6 +64,22 @@ public class SnapshotEntityTests
         Assert.AreEqual(2, result.Failed);
         Assert.AreEqual(7, result.VersionsChanged);
         Assert.AreEqual($"First error.{Environment.NewLine}Second error.", result.Errors);
+        Assert.IsNull(result.DataAsOf);
+        Assert.IsFalse(result.IsStale);
+    }
+
+    [TestMethod]
+    public void SnapshotRunEntity_CreationWithDataAsOf_ShouldSetFreshness()
+    {
+        // arrange
+        var dataAsOf = new DateTime(2026, 12, 30, 5, 57, 0);
+
+        // act
+        var result = SnapshotRunEntity.Create(DateTime.Now, "all", 53, 0, 0, [], dataAsOf, isStale: true);
+
+        // assert
+        Assert.AreEqual(dataAsOf, result.DataAsOf);
+        Assert.IsTrue(result.IsStale);
     }
 
     [TestMethod]

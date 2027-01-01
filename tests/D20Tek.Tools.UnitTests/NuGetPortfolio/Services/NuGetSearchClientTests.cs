@@ -7,6 +7,9 @@ namespace D20Tek.Tools.UnitTests.NuGetPortfolio.Services;
 public partial class NuGetSearchClientTests
 {
     private const string SearchUrl = "https://search.test/query";
+    private const string SecondaryUrl = "https://secondary.test/query";
+    private const string PrimaryDiag = "https://search.test/search/diag";
+    private const string SecondaryDiag = "https://secondary.test/search/diag";
 
     [TestMethod]
     public async Task GetPackageAsync_WithPackageId_ReturnsTotalOwnersAndVersions()
@@ -160,7 +163,7 @@ public partial class NuGetSearchClientTests
 
         // assert
         Assert.HasCount(3, result.GetValue());
-        var queries = handler.Requests.Skip(1).Select(r => r.ToString()).ToArray();
+        var queries = handler.Requests.Select(r => r.ToString()).Where(r => r.Contains("?q=")).ToArray();
         Assert.HasCount(2, queries);
         Assert.Contains("skip=0&", queries[0]);
         Assert.Contains("skip=2&", queries[1]);
@@ -181,6 +184,124 @@ public partial class NuGetSearchClientTests
         Assert.IsEmpty(result.GetValue());
     }
 
+    [TestMethod]
+    public async Task GetPackageAsync_WithSecondaryRegionFresher_QueriesSecondary()
+    {
+        // arrange
+        var handler = CreateHandler(SearchPage(1, Package("Primary", 10, [])))
+            .On(PrimaryDiag, Diagnostics("2026-12-30T13:57:16+00:00"))
+            .On(SecondaryDiag, Diagnostics("2027-01-01T16:31:56+00:00"))
+            .On(SecondaryUrl, SearchPage(1, Package("Test.Package", 20, [])));
+        var client = new NuGetSearchClient(new HttpClient(handler));
+
+        // act
+        var result = await client.GetPackageAsync("Test.Package");
+
+        // assert
+        Assert.AreEqual(20, result.GetValue().Total);
+        Assert.StartsWith($"{SecondaryUrl}?q=", handler.Requests.Last().ToString());
+        Assert.AreEqual(DateTimeOffset.Parse("2027-01-01T16:31:56+00:00"), await client.GetDownloadsUpdatedAsync());
+    }
+
+    [TestMethod]
+    public async Task GetPackageAsync_WithPrimaryRegionFresher_QueriesPrimary()
+    {
+        // arrange
+        var handler = CreateHandler(SearchPage(1, Package("Test.Package", 10, [])))
+            .On(PrimaryDiag, Diagnostics("2027-01-01T18:00:00+00:00"))
+            .On(SecondaryDiag, Diagnostics("2027-01-01T16:31:56+00:00"));
+        var client = new NuGetSearchClient(new HttpClient(handler));
+
+        // act
+        var result = await client.GetPackageAsync("Test.Package");
+
+        // assert
+        Assert.AreEqual(10, result.GetValue().Total);
+        Assert.AreEqual(DateTimeOffset.Parse("2027-01-01T18:00:00+00:00"), await client.GetDownloadsUpdatedAsync());
+    }
+
+    [TestMethod]
+    [DataRow("null", DisplayName = "Null response")]
+    [DataRow("{}", DisplayName = "No auxiliary files")]
+    [DataRow("""{ "AuxiliaryFiles": {} }""", DisplayName = "No downloads file")]
+    [DataRow("""{ "AuxiliaryFiles": { "Downloads": {} } }""", DisplayName = "No last modified")]
+    [DataRow("not json", DisplayName = "Not JSON")]
+    public async Task GetDownloadsUpdatedAsync_WithUnreadableDiagnostics_UsesOtherRegion(string primaryDiag)
+    {
+        // arrange
+        var handler = CreateHandler(SearchPage(1, Package("Primary", 10, [])))
+            .On(PrimaryDiag, primaryDiag)
+            .On(SecondaryDiag, Diagnostics("2027-01-01T16:31:56+00:00"))
+            .On(SecondaryUrl, SearchPage(1, Package("Test.Package", 20, [])));
+        var client = new NuGetSearchClient(new HttpClient(handler));
+
+        // act
+        var updated = await client.GetDownloadsUpdatedAsync();
+
+        // assert
+        Assert.AreEqual(DateTimeOffset.Parse("2027-01-01T16:31:56+00:00"), updated);
+        Assert.AreEqual(20, (await client.GetPackageAsync("Test.Package")).GetValue().Total);
+    }
+
+    [TestMethod]
+    public async Task GetDownloadsUpdatedAsync_WithNoDiagnostics_UsesPrimaryAndReturnsNull()
+    {
+        // arrange
+        var handler = CreateHandler(SearchPage(1, Package("Test.Package", 10, [])));
+        var client = new NuGetSearchClient(new HttpClient(handler));
+
+        // act
+        var updated = await client.GetDownloadsUpdatedAsync();
+
+        // assert
+        Assert.IsNull(updated);
+        Assert.AreEqual(10, (await client.GetPackageAsync("Test.Package")).GetValue().Total);
+        Assert.StartsWith($"{SearchUrl}?q=", handler.Requests.Last().ToString());
+    }
+
+    [TestMethod]
+    public async Task GetDownloadsUpdatedAsync_WithQueries_ReadsEachRegionOnce()
+    {
+        // arrange
+        var handler = CreateHandler(SearchPage(1, Package("Test.Package", 10, [])))
+            .On(PrimaryDiag, Diagnostics("2027-01-01T18:00:00+00:00"));
+        var client = new NuGetSearchClient(new HttpClient(handler));
+
+        // act
+        await client.GetDownloadsUpdatedAsync();
+        await client.GetPackageAsync("Test.Package");
+        await client.GetByOwnerAsync("DarthPedro");
+
+        // assert
+        Assert.HasCount(1, handler.Requests.Where(r => r.ToString() == PrimaryDiag));
+        Assert.HasCount(1, handler.Requests.Where(r => r.ToString() == SecondaryDiag));
+        Assert.HasCount(1, handler.Requests.Where(r => r.ToString() == NuGetSearchClient.ServiceIndexUrl));
+    }
+
+    [TestMethod]
+    public async Task GetDownloadsUpdatedAsync_WithServiceIndexFailure_ReturnsNull()
+    {
+        // arrange
+        var client = new NuGetSearchClient(new HttpClient(new RoutingHttpMessageHandler()));
+
+        // act
+        var updated = await client.GetDownloadsUpdatedAsync();
+
+        // assert
+        Assert.IsNull(updated);
+    }
+
+    private static string Diagnostics(string lastModified) =>
+        $$"""
+        {
+          "Success": true,
+          "AuxiliaryFiles": {
+            "Loaded": "2027-01-01T18:05:08+00:00",
+            "Downloads": { "LastModified": "{{lastModified}}", "FileSize": 320765996 }
+          }
+        }
+        """;
+
     private static RoutingHttpMessageHandler CreateHandler(params string[] searchResponses) =>
         new RoutingHttpMessageHandler().On(NuGetSearchClient.ServiceIndexUrl, ServiceIndex(SearchUrl))
                                        .On(SearchUrl, searchResponses);
@@ -192,7 +313,7 @@ public partial class NuGetSearchClientTests
           "resources": [
             { "@id": "https://api.test/registration/", "@type": "RegistrationsBaseUrl" },
             { "@id": "{{searchUrl}}", "@type": "SearchQueryService" },
-            { "@id": "https://secondary.test/query", "@type": "SearchQueryService" }
+            { "@id": "{{SecondaryUrl}}", "@type": "SearchQueryService" }
           ]
         }
         """;

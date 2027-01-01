@@ -2,6 +2,22 @@
 
 All notable changes to this project are documented in this file.
 
+## Upcoming Release v1.1.17
+
+### Fixed
+
+- `nu-port` now reads download counts from the freshest nuget.org search region. nuget.org runs search in two
+  regions, and the primary region's counts can stop updating for days (they froze from 2026-12-30 to 2027-01-01)
+  while the other region keeps up. nu-port checks when each region last updated its counts and queries the newest
+  one, falling back to the primary region when it can't tell. This applies to `snapshot add`, `get-current`, and
+  `package import`.
+
+### Added
+
+- `nu-port snapshot add` and `get-current` show when nuget.org last updated the counts and warn when that's more
+  than a day old, or, when nuget.org doesn't say, when no package changed since the last snapshot. Each snapshot
+  run records that time and a stale flag, and `schedule status` shows them in a new `nuget.org data` column.
+
 ## Release v1.1.16
 
 ### Added

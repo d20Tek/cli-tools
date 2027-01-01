@@ -218,7 +218,8 @@ A few things to know when you look at the results:
   list it means version history started partway through the period, so the gain covers a little less.
 - **Counts can lag behind nuget.org a bit.** nu-port reads the nuget.org search API, which sometimes trails the
   numbers on the package page by a few hours. Nothing is lost when that happens. The difference just shows up in the
-  next day's gain.
+  next day's gain. Once in a while nuget.org's counts stop updating for a day or more. nu-port reads from whichever
+  nuget.org search region has the newest counts, and it warns you when even those are more than a day old.
 
 ## Take your data with you
 
