@@ -199,6 +199,34 @@ public class ScheduleCommandTests
     }
 
     [TestMethod]
+    public async Task Status_WithRuns_ShowsNuGetDataTimeAndStaleRuns()
+    {
+        // arrange
+        var asOf = new DateTime(2026, 12, 30, 5, 57, 0);
+        var db = InMemoryDbContext.Create();
+        db.SnapshotRuns.AddRange(
+            SnapshotRunEntity.Create(new DateTime(2026, 12, 28, 12, 10, 0), "all", 53, 0, 3, []),
+            SnapshotRunEntity.Create(new DateTime(2026, 12, 29, 12, 10, 0), "all", 53, 0, 0, [], isStale: true),
+            SnapshotRunEntity.Create(new DateTime(2026, 12, 30, 12, 10, 0), "all", 53, 0, 4, [], asOf),
+            SnapshotRunEntity.Create(new DateTime(2026, 12, 31, 12, 10, 0), "all", 53, 0, 0, [], asOf, true));
+        db.SaveChanges();
+        var context = CreateContext(new FakeSnapshotScheduler(), db: db);
+
+        // act
+        var result = await context.RunAsync(["schedule", "status"]);
+
+        // assert
+        Assert.AreEqual(Globals.S_OK, result.ExitCode);
+        StringAssert.Contains(result.Output, "nuget.org data");
+        StringAssert.Contains(result.Output, "2026-12-30 05:57 stale");
+        StringAssert.Contains(result.Output, "no change");
+        var lines = result.Output.Split('\n');
+        StringAssert.Contains(lines.Single(l => l.Contains("2026-12-30 12:10")), "2026-12-30 05:57 ");
+        Assert.DoesNotContain("stale", lines.Single(l => l.Contains("2026-12-30 12:10")));
+        StringAssert.Contains(lines.Single(l => l.Contains("2026-12-28 12:10")), " - ");
+    }
+
+    [TestMethod]
     public async Task Status_WithDisabledSchedule_SaysSo()
     {
         // arrange

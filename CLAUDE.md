@@ -54,7 +54,11 @@ Every tool follows the same shape, built on `D20Tek.Spectre.Console.Extensions` 
 `D20Tek.NuGet.Portfolio` is structured differently: vertical-slice `Features/` folders, EF Core + SQLite
 in `Persistence/` with migrations applied on startup (`AppServiceCollection`), and `NuGetSearchClient`, which reads
 the search URL from the NuGet service index and queries by package id or by owner (packages with an `Owner` are
-fetched with one query per owner). Its tests use `RoutingHttpMessageHandler`; command tests fake
+fetched with one query per owner). The index lists a search endpoint per region; once per client, it reads each
+region's undocumented `/search/diag` (`AuxiliaryFiles.Downloads.LastModified`, 10-second `DiagnosticsTimeout`)
+and queries the freshest region, falling back to the first (primary) when none answer. `GetDownloadsUpdatedAsync`
+exposes that time, which `snapshot add` saves on `SnapshotRuns` with an `IsStale` flag (`DownloadResults.IsStale`).
+Its tests use `RoutingHttpMessageHandler` (`.Slow()` delays a route); command tests fake
 `INuGetSearchClient` (`FakeNuGetSearchClient`, `MappedNuGetSearchClient`). The database is `%LOCALAPPDATA%\d20Tek\nu-port\nu-port.db`,
 overridable with the `NU_PORT_DB` environment variable (`DatabaseLocation`); tests must never use the default path,
 so they pass a `TempDatabaseFile` connection string or use the in-memory `InMemoryDbContext`. `AppContextFactory`

@@ -50,7 +50,9 @@ internal sealed class AddSnapshotCommand(IAnsiConsole console, AppDbContext dbCo
                 r.Succeeded.Length,
                 r.Failed.Length,
                 r.VersionsChanged,
-                r.Failed.Select(e => e.Message)),
+                r.Failed.Select(e => e.Message),
+                r.DataAsOf,
+                r.IsStale(startedAt)),
             e => SnapshotRunEntity.Create(startedAt, scope, 0, 0, 0, e.Select(x => x.Message)));
 
     private static string SuccessMessage(DownloadResults results) =>

@@ -36,6 +36,7 @@ internal static class ScheduleRenderer
                            new TableColumn("Scope"),
                            new TableColumn("Saved").RightAligned(),
                            new TableColumn("Failed").RightAligned(),
+                           new TableColumn("nuget.org data"),
                            new TableColumn("First error"))
                        .ToIdentity()
                        .Iter(t => runs.ToList().ForEach(r => t.AddRow(
@@ -43,9 +44,20 @@ internal static class ScheduleRenderer
                            Markup.Escape(r.Scope),
                            r.Saved.ToString(CultureInfo.InvariantCulture),
                            r.Failed == 0 ? "0" : $"[red]{r.Failed}[/]",
+                           DataAsOf(r),
                            FirstError(r.Errors))))
                        .Get());
     }
+
+    // a stale run without nuget.org's timestamp was flagged because no package changed.
+    private static string DataAsOf(SnapshotRunEntity run) =>
+        (run.DataAsOf?.ToString(DateTimeFormat, CultureInfo.InvariantCulture), run.IsStale) switch
+        {
+            (string asOf, true) => $"[yellow]{asOf} stale[/]",
+            (null, true) => "[yellow]no change[/]",
+            (string asOf, false) => asOf,
+            _ => "[grey]-[/]"
+        };
 
     private static string Time(TimeOnly time) => time.ToString("HH:mm", CultureInfo.InvariantCulture);
 

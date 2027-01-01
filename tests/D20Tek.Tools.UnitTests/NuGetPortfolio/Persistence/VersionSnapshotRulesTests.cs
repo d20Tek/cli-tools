@@ -24,6 +24,7 @@ public class VersionSnapshotRulesTests
         // assert
         Assert.AreEqual(2, result.GetValue().VersionsChanged);
         Assert.AreEqual(2, db.PackageVersionSnapshots.Count(v => v.SnapshotDate == _day1));
+        Assert.AreEqual(0, result.GetValue().Unchanged);
     }
 
     [TestMethod]
@@ -42,6 +43,22 @@ public class VersionSnapshotRulesTests
         CollectionAssert.AreEqual(new[] { "1.1.0", "1.2.0" }, day2.Select(v => v.Version).ToArray());
         Assert.AreEqual(9, day2[0].Downloads);
         Assert.AreEqual(4, db.PackageVersionSnapshots.Count());
+        Assert.AreEqual(0, result.GetValue().Unchanged);
+    }
+
+    [TestMethod]
+    public async Task SaveDownloadResults_WithSameTotalAsPreviousDay_CountsItUnchanged()
+    {
+        // arrange
+        var db = CreateDatabase();
+        await db.SaveDownloadResults(Results(db, _day1, ("1.0.0", 4), ("1.1.0", 6)));
+
+        // act
+        var result = await db.SaveDownloadResults(Results(db, _day2, ("1.0.0", 4), ("1.1.0", 6)));
+
+        // assert
+        Assert.AreEqual(1, result.GetValue().Unchanged);
+        Assert.AreEqual(0, result.GetValue().VersionsChanged);
     }
 
     [TestMethod]

@@ -15,6 +15,8 @@ internal class MappedNuGetSearchClient(
 
     public List<string> OwnerRequests { get; } = [];
 
+    public DateTimeOffset? DownloadsUpdated { get; init; }
+
     public Task<Result<NuGetPackageDownloads>> GetPackageAsync(string packageId, CancellationToken token = default)
     {
         PackageRequests.Add(packageId);
@@ -31,6 +33,9 @@ internal class MappedNuGetSearchClient(
         return Task.FromResult(Result<NuGetPackageDownloads[]>.Success(
             [.. (ids ?? []).Select(id => new NuGetPackageDownloads(id, [name], _downloads[id], VersionsOf(id)))]));
     }
+
+    public Task<DateTimeOffset?> GetDownloadsUpdatedAsync(CancellationToken token = default) =>
+        Task.FromResult(DownloadsUpdated);
 
     private VersionDownloads[] VersionsOf(string packageId) =>
         _versions.TryGetValue(packageId, out var found) ? found : [];

@@ -14,6 +14,7 @@ internal static class AppDbSnapshotOperations
         DownloadResults results) =>
         await TryAsync.RunAsync(async () =>
         {
+            var unchanged = results.Succeeded.Count(snapshot => context.IsUnchanged(snapshot));
             var versionsChanged = results.Succeeded.Sum(snapshot =>
             {
                 context.GetSnapshot(snapshot.TrackedPackageId, snapshot.SnapshotDate)
@@ -24,8 +25,18 @@ internal static class AppDbSnapshotOperations
             });
 
             await context.SaveChangesAsync();
-            return Result<DownloadResults>.Success(results with { VersionsChanged = versionsChanged });
+            return Result<DownloadResults>.Success(
+                results with { VersionsChanged = versionsChanged, Unchanged = unchanged });
         });
+
+    // compares with the package's newest snapshot from an earlier day; a first snapshot is never unchanged.
+    private static bool IsUnchanged(this AppDbContext context, PackageSnapshotEntity snapshot) =>
+        context.PackageSnapshots.AsNoTracking()
+                                .Where(s => s.TrackedPackageId == snapshot.TrackedPackageId &&
+                                            s.SnapshotDate < snapshot.SnapshotDate)
+                                .OrderByDescending(s => s.SnapshotDate)
+                                .Select(s => (long?)s.Downloads)
+                                .FirstOrDefault() == snapshot.Downloads;
 
     // a version row is written only when its count differs from that version's latest row before today.
     private static int StageVersionSnapshots(
