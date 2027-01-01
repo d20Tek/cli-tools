@@ -244,6 +244,61 @@ public partial class NuGetSearchClientTests
     }
 
     [TestMethod]
+    public async Task GetDownloadsUpdatedAsync_WithHangingRegion_GivesUpOnItAndUsesOther()
+    {
+        // arrange
+        var handler = CreateHandler(SearchPage(1, Package("Primary", 10, [])))
+            .On(PrimaryDiag, Diagnostics("2027-01-01T18:00:00+00:00"))
+            .Slow(PrimaryDiag, TimeSpan.FromMinutes(5))
+            .On(SecondaryDiag, Diagnostics("2027-01-01T16:31:56+00:00"))
+            .On(SecondaryUrl, SearchPage(1, Package("Test.Package", 20, [])));
+        var client = new NuGetSearchClient(new HttpClient(handler))
+        {
+            DiagnosticsTimeout = TimeSpan.FromMilliseconds(50)
+        };
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        // act
+        var updated = await client.GetDownloadsUpdatedAsync();
+
+        // assert
+        Assert.IsLessThan(TimeSpan.FromSeconds(30), watch.Elapsed);
+        Assert.AreEqual(DateTimeOffset.Parse("2027-01-01T16:31:56+00:00"), updated);
+        Assert.AreEqual(20, (await client.GetPackageAsync("Test.Package")).GetValue().Total);
+    }
+
+    [TestMethod]
+    public async Task GetDownloadsUpdatedAsync_WithTwoRegions_ChecksThemInParallel()
+    {
+        // arrange
+        var handler = CreateHandler(SearchPage(1, Package("Test.Package", 10, [])))
+            .On(PrimaryDiag, Diagnostics("2027-01-01T18:00:00+00:00"))
+            .On(SecondaryDiag, Diagnostics("2027-01-01T16:31:56+00:00"))
+            .Slow("/search/diag", TimeSpan.FromMilliseconds(200));
+        var client = new NuGetSearchClient(new HttpClient(handler));
+
+        // act
+        var updated = await client.GetDownloadsUpdatedAsync();
+
+        // assert
+        Assert.AreEqual(2, handler.MaxSlowInFlight);
+        Assert.AreEqual(DateTimeOffset.Parse("2027-01-01T18:00:00+00:00"), updated);
+    }
+
+    [TestMethod]
+    public void DiagnosticsTimeout_ByDefault_IsTenSeconds()
+    {
+        // arrange
+        var client = new NuGetSearchClient(new HttpClient(new RoutingHttpMessageHandler()));
+
+        // act
+        var timeout = client.DiagnosticsTimeout;
+
+        // assert
+        Assert.AreEqual(TimeSpan.FromSeconds(10), timeout);
+    }
+
+    [TestMethod]
     public async Task GetDownloadsUpdatedAsync_WithNoDiagnostics_UsesPrimaryAndReturnsNull()
     {
         // arrange

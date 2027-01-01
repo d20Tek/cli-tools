@@ -16,6 +16,9 @@ internal sealed class NuGetSearchClient(HttpClient httpClient) : INuGetSearchCli
     private readonly HttpClient _httpClient = httpClient;
     private SearchEndpoint? _endpoint;
 
+    // a region whose diagnostics hang must not hold up every run, so give up on it well before the search timeout.
+    public TimeSpan DiagnosticsTimeout { get; init; } = TimeSpan.FromSeconds(10);
+
     public async Task<DateTimeOffset?> GetDownloadsUpdatedAsync(CancellationToken token = default)
     {
         try
@@ -75,9 +78,9 @@ internal sealed class NuGetSearchClient(HttpClient httpClient) : INuGetSearchCli
         if (urls is null || urls.Length == 0)
             throw new InvalidOperationException($"The NuGet service index has no {SearchResourceType} resource.");
 
-        List<SearchEndpoint> endpoints = [];
-        foreach (var url in urls)
-            endpoints.Add(new(url, await ReadDownloadsUpdatedAsync(url, token)));
+        // checked in parallel; WhenAll keeps the index order, so endpoints[0] is still the primary region.
+        var endpoints = await Task.WhenAll(
+            urls.Select(async url => new SearchEndpoint(url, await ReadDownloadsUpdatedAsync(url, token))));
 
         return _endpoint = endpoints.Where(e => e.DownloadsUpdated is not null).MaxBy(e => e.DownloadsUpdated)
                            ?? endpoints[0];
@@ -88,8 +91,10 @@ internal sealed class NuGetSearchClient(HttpClient httpClient) : INuGetSearchCli
     {
         try
         {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+            timeout.CancelAfter(DiagnosticsTimeout);
             var diagUrl = new Uri(new Uri(queryUrl), DiagnosticsPath);
-            var diag = await _httpClient.GetFromJsonAsync<SearchDiagnostics>(diagUrl, _jsonOptions, token);
+            var diag = await _httpClient.GetFromJsonAsync<SearchDiagnostics>(diagUrl, _jsonOptions, timeout.Token);
             return diag?.AuxiliaryFiles?.Downloads?.LastModified;
         }
         catch (Exception)
